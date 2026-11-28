@@ -2,6 +2,7 @@
 import { STORIES, byId, codeLabel } from "./stories.js";
 import { buildSchematic, updateSchematic } from "./schematic.js";
 import { buildTimeline, updateTimeline, fmtT } from "./timeline.js";
+import { mountChart } from "./chart.js";
 
 const $ = (id) => document.getElementById(id);
 const SIM_PER_SEC = 600; // 1x = 10 station minutes per second
@@ -67,7 +68,7 @@ function syncUrl() {
 
 function renderNav(active) {
   $("storynav").innerHTML = STORIES.map((s) =>
-    `<a href="#/story/${s.id}" aria-label="Story ${s.n}: ${esc(s.title)}"${s.id === active ? ' aria-current="page"' : ""}><span class="n">${s.n}</span><span class="full"> · ${esc(s.title)}</span><span class="short"> · ${esc(s.short)}</span></a>`).join("");
+    `<a href="#/story/${s.id}" aria-label="Story ${s.n}: ${esc(s.way)}"${s.id === active ? ' aria-current="page"' : ""}><span class="n">${s.n}</span><span class="full"> · ${esc(s.wayShort)}</span></a>`).join("");
 }
 
 // ------------------------------------------------------------------ landing
@@ -75,7 +76,7 @@ const GLYPHS = {
   "wrong-line": `<svg viewBox="0 0 240 92" aria-hidden="true"><g fill="none" stroke="var(--stroke)" stroke-width="1.6">
     <rect x="70" y="18" width="100" height="58" rx="7" fill="var(--fill-mod)"/><rect x="64" y="40" width="10" height="16" rx="2" fill="var(--fail-bg)" stroke="var(--fail)" stroke-width="2"/></g>
     <circle cx="44" cy="48" r="10" fill="var(--ink-2)"/><text x="44" y="52" text-anchor="middle" font-size="9" font-weight="700" fill="var(--panel)">02</text>
-    <circle cx="112" cy="48" r="10" fill="var(--fail)"/><text x="112" y="52" text-anchor="middle" font-size="9" font-weight="700" fill="#fff">03</text>
+    <circle cx="112" cy="48" r="10" fill="var(--fail)"/><text x="112" y="52" text-anchor="middle" font-size="9" font-weight="700" fill="var(--panel)">03</text>
     <text x="120" y="32" font-size="11" font-weight="700" fill="var(--ink)" letter-spacing=".04em">LAB-1</text></svg>`,
   "missed-update": `<svg viewBox="0 0 240 92" aria-hidden="true"><line x1="20" y1="20" x2="220" y2="20" stroke="var(--ink-2)" stroke-width="3.5"/>
     <line x1="120" y1="20" x2="120" y2="38" stroke="var(--stroke)" stroke-width="2"/><rect x="109" y="38" width="22" height="22" rx="3" fill="var(--fail-bg)" stroke="var(--fail)" stroke-width="2.2"/>
@@ -94,9 +95,9 @@ function showLanding() {
   $("cards").innerHTML = STORIES.map((s) => `
     <a class="scard" href="#/story/${s.id}">
       <div class="glyph">${GLYPHS[s.id]}</div>
-      <div class="num">Story ${s.n} · ${esc(s.family)}</div>
-      <h2>${esc(s.title)}</h2>
-      <p class="hook">${esc(s.hook)}</p>
+      <div class="num">Story ${s.n} · ${esc(s.title)}</div>
+      <h3>${esc(s.way)}</h3>
+      <p class="hook">${esc(s.wayText)}</p>
       <ul class="outcomes" data-outcomes="${s.id}"></ul>
       <div class="meta"><span class="chip">${esc(s.model)}</span><span class="small">${esc(s.modelNote)}</span></div>
       <span class="cta">Watch replay →</span>
@@ -113,9 +114,21 @@ function showLanding() {
       }).join("");
     }).catch(showError);
   }
+  if (!chartMounted) { mountChart($("chartWrap")); chartMounted = true; }
   $("main").focus({ preventScroll: true });
   window.scrollTo(0, 0);
 }
+let chartMounted = false;
+
+// in-page jumps on the landing page (a plain #id would go through the hash router)
+document.addEventListener("click", (e) => {
+  const a = e.target.closest("[data-jump]");
+  if (!a) return;
+  e.preventDefault();
+  const t = $(a.dataset.jump);
+  t.scrollIntoView({ behavior: reduceMotion.matches ? "auto" : "smooth", block: "start" });
+  t.focus({ preventScroll: true });
+});
 
 // ------------------------------------------------------------------ story
 async function openStory(id, run, tLink = null) {
@@ -133,7 +146,7 @@ async function openStory(id, run, tLink = null) {
   const fresh = P.story?.id !== id;
   P.story = s;
   P.data = d;
-  $("sEyebrow").textContent = `Story ${s.n} of 3 · ${s.family} · ${s.model}`;
+  $("sEyebrow").textContent = `Story ${s.n} of 3 · ${s.way} · ${s.model}`;
   $("sTitle").textContent = s.title;
   $("sTask").textContent = `Task: ${s.task}`;
   for (const k of ["fail", "success"]) {

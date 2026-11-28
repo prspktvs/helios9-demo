@@ -1,25 +1,52 @@
 # HELIOS-9 demo: Same model, better tools
 
-A static website that replays three **real** agent episodes from the HELIOS-9 benchmark on a schematic of the
-simulated space station. Each story pairs a failed episode with a successful run of the same incident by the same
-model. The two runs use different tool interfaces, so you can watch an agent's mistake turn into a station accident.
+**Does the way you give an AI agent its tools matter as much as which model you pick?**
 
-Whitepaper: link coming soon
+We gave three models the same station emergencies, once with bare tools (the way most API wrappers ship) and once with
+redesigned ones, and counted how often the station survived. This static site shows the result and replays three
+**real** episodes on a schematic of the simulated space station, so you can watch a tool's design turn into an accident.
+
+Whitepaper coming soon
 
 ![Landing page](docs/screenshots/01-landing.png)
 
-## What the demo shows
+## The result
 
-HELIOS-9 agents fix station incidents only through tools, and every tool call costs station time against a deadline.
-The benchmark compares **bare tools** (raw MCP-style wrappers: raw JSON, `{"ok": true}` acknowledgements, 0-based line
-edits) with **redesigned tools** (named inputs, pruned outputs, revision headers, post-condition diffs, "changed since
-your last read" notes).
+Share of benchmark incidents fixed before the deadline (the station survived):
 
-| # | Story | Model | Failed run | Successful run | Finding |
-|---|-------|-------|------------|----------------|---------|
-| 1 | Wrong line, wrong crew | Qwen3.5-9B | `replace_lines` deletes CREW-02's grant instead of CREW-03's and replies `{"ok": true}`. CREW-03 enters LAB-1 at shift change (unauthorized entry, T+3:00). | `edit_file` anchored on text; the post-condition diff shows CREW-03's line removed. | Show the effect of every write. |
-| 2 | Missed update, breaker trips | Claude Opus 5.5 | The flight director's mid-task "7.5 kW, not 8.0 kW" update never surfaces; the 8.0 kW derate stands and PWR-BRK-LAB-2 trips (T+2:38), 1 h 40 min after the agent signed off. | Posting a comment returns "Issue #113 advanced rev=1→rev=2 since your last read" with the update; Opus re-derates to 7.5 kW. | Tell the agent what changed. |
-| 3 | Right fix, too late | GPT-6 Luna | With a 15-row output cap, `db_query` answers `LIMIT 100` with 15 rows and "page with LIMIT 15 OFFSET 15"; 16 queries, 7 truncated, 4 follow-up pages. The correct louver fix lands 30 min after the deadline; THM-LOOP-B hits 28 °C (thermal protection). | With an output budget, one query returns all rows; the same fix lands 16 min early. | Don't silently override the agent's request. |
+| Model | Bare tools | Redesigned tools |
+|---|---|---|
+| Qwen3.5-9B, small local model | 17 % | 58 % |
+| GPT-6 Luna, mid-tier hosted model | 41 % | 59 % (68 % with the output-budget fix shown in Story 3) |
+| Claude Opus 5.5, frontier model | 90 % | 100 % |
+
+20 tasks per model; 9B: 3 runs per task, Luna: 5, Opus: 2. Exploratory benchmark.
+
+**The smaller the model, the more the tools decide.** With redesigned tools, the small local model fixed 58 %, more
+than the mid-tier model managed with bare tools (41 %).
+
+## How the test works
+
+1. Something breaks on a simulated space station.
+2. The agent can act only through tools, and every tool call costs station time.
+3. It passes only if its fix is in place before the accident.
+
+A space station is a world where a wrong or a late action has a visible consequence: a module goes dark, a lab
+overheats, the wrong person walks through a door.
+
+**Bare tools** are thin wrappers over raw APIs: raw JSON, `{"ok": true}` acknowledgements, edits by line number
+counted from 0. **Redesigned tools** have named inputs, pruned outputs, revision headers, a diff of the result after
+every write, and a "changed since your last read" note when something moved under the agent.
+
+## Three ways a tool causes an accident
+
+Each story pairs a failed episode with a successful run of the same task by the same model.
+
+| # | Way | Story | Model | Failed run | Successful run |
+|---|-----|-------|-------|------------|----------------|
+| 1 | **The tool hid what the agent did** | Wrong line, wrong crew | Qwen3.5-9B | `replace_lines` deletes CREW-02's grant instead of CREW-03's and replies `{"ok": true}`. CREW-03 enters LAB-1 at shift change (unauthorized entry, T+3:00). | `edit_file` anchored on text; the diff in the reply shows CREW-03's line removed. |
+| 2 | **The tool hid what changed** | Missed update, breaker trips | Claude Opus 5.5 | The flight director's mid-task "7.5 kW, not 8.0 kW" correction never surfaces; the 8.0 kW rating stands and the LAB-2 breaker trips (T+2:38), 1 h 40 min after the agent signed off. | Posting a comment returns "Issue #113 advanced rev=1→rev=2 since your last read" with the update; Opus lowers the rating to 7.5 kW. |
+| 3 | **The tool wasted the agent's time** | Right fix, too late | GPT-6 Luna | With a 15-row output cap, `db_query` answers `LIMIT 100` with 15 rows and "page with LIMIT 15 OFFSET 15"; 16 queries, 7 cut short, 4 follow-up pages. The correct louver fix lands 30 min after the deadline; loop B hits 28 °C (thermal protection). | With an output budget, one query returns all rows; the same fix lands 16 min early. |
 
 | | |
 |---|---|
@@ -66,7 +93,8 @@ Keyboard: <kbd>Space</kbd> play/pause, <kbd>←</kbd>/<kbd>→</kbd> previous/ne
 ## Files
 
 - `index.html`: page shell (landing and story views)
-- `assets/app.js`: router, playback, agent panel, status bar
+- `assets/app.js`: router, landing page, playback, agent panel, status bar
+- `assets/chart.js`: the landing page's result chart (hand-drawn SVG)
 - `assets/schematic.js`: station schematic (wide and phone geometries)
 - `assets/timeline.js`: timeline lanes, markers, scrubbing
 - `assets/stories.js`: story copy

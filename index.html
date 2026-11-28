@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>HELIOS-9: Same model, better tools</title>
-<meta name="description" content="Three real agent episodes from the HELIOS-9 benchmark, replayed on its station simulator: the same model fails with bare tools and succeeds with redesigned ones.">
+<meta name="description" content="Does the way you give an AI agent its tools matter as much as which model you pick? Results from the HELIOS-9 benchmark and three replayed episodes where a tool caused a station accident.">
 <meta name="color-scheme" content="light dark">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -32,19 +32,75 @@
 <main id="main" tabindex="-1">
   <section id="landing" class="landing" hidden>
     <div class="hero">
-      <p class="eyebrow">HELIOS-9 benchmark · replays of real agent episodes</p>
-      <h1>Same model, better tools.</h1>
-      <p class="lede">An AI agent runs a simulated space station. It fixes station problems only through tools, and every
-        tool call costs station time. Below are three real episodes, each replayed next to a run of the same task by the same
-        model that succeeded. The two runs use different tool interfaces.</p>
+      <div class="hero-text">
+        <p class="eyebrow">HELIOS-9 · Same model, better tools</p>
+        <h1>Does the way you give an AI agent its tools matter as much as which model you pick?</h1>
+        <p class="lede">We gave three models the same station emergencies, once with bare tools (the way most API wrappers
+          ship) and once with redesigned ones, and counted how often the station survived.</p>
+        <div class="hero-links">
+          <a class="btn-cta" href="#three-ways" data-jump="three-ways">See the three replays <span aria-hidden="true">↓</span></a>
+          <span class="soon" aria-disabled="true">Whitepaper coming soon</span>
+        </div>
+      </div>
+      <figure class="hero-chart" id="heroChart" aria-labelledby="chartTitle">
+        <h2 class="chart-title" id="chartTitle">The smaller the model, the more the tools decide.</h2>
+        <div class="chart-key" aria-hidden="true">
+          <span><i class="key-bare"></i>Bare tools</span><span><i class="key-red"></i>Redesigned tools</span>
+        </div>
+        <div class="chart-wrap" id="chartWrap"></div>
+        <div class="sr-only"><table id="chartTable">
+          <caption>Share of benchmark incidents fixed before the deadline (station survived), per model</caption>
+          <thead><tr><th scope="col">Model</th><th scope="col">Bare tools</th><th scope="col">Redesigned tools</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Qwen3.5-9B, small local model</th><td>17 %</td><td>58 %</td></tr>
+            <tr><th scope="row">GPT-6 Luna, mid-tier hosted model</th><td>41 %</td><td>59 % (68 % with the output-budget fix shown in Story 3)</td></tr>
+            <tr><th scope="row">Claude Opus 5.5, frontier model</th><td>90 %</td><td>100 %</td></tr>
+          </tbody>
+        </table></div>
+        <figcaption>
+          <p class="small chart-note">Share of benchmark incidents fixed before the deadline. 20 tasks per model; 9B: 3 runs
+            per task, Luna: 5, Opus: 2. Exploratory benchmark.</p>
+          <p class="punch">With redesigned tools, the small local model fixed 58 %, more than the mid-tier model managed
+            with bare tools (41 %).</p>
+        </figcaption>
+      </figure>
     </div>
-    <div class="cards" id="cards"></div>
-    <div class="explain">
+
+    <section class="how" aria-labelledby="howH">
+      <h2 id="howH" class="sec-h">How the test works</h2>
+      <ol class="steps">
+        <li>
+          <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 6 L36 33 H4 Z"/><line x1="20" y1="16" x2="20" y2="24"/><circle cx="20" cy="28.5" r="1.2" class="dot"/></svg>
+          <div><span class="step-n">1</span><p>Something breaks on a simulated space station.</p></div>
+        </li>
+        <li>
+          <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="23" r="13"/><line x1="16" y1="4" x2="24" y2="4"/><line x1="20" y1="4" x2="20" y2="10"/><line x1="31" y1="10" x2="33.5" y2="12.5"/><path d="M20 15 V23 L25.5 27"/></svg>
+          <div><span class="step-n">2</span><p>The agent can act only through tools, and every tool call costs station time.</p></div>
+        </li>
+        <li>
+          <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 4 L33 9 V19 C33 27 27 33 20 36 C13 33 7 27 7 19 V9 Z"/><path d="M14 20 l4 4 l8 -9"/></svg>
+          <div><span class="step-n">3</span><p>It passes only if its fix is in place before the accident.</p></div>
+        </li>
+      </ol>
+      <p class="why-station">Why a space station? It is a world where a wrong or a late action has a visible consequence:
+        a module goes dark, a lab overheats, the wrong person walks through a door.</p>
+    </section>
+
+    <section class="ways" id="three-ways" aria-labelledby="waysH" tabindex="-1">
+      <h2 id="waysH" class="sec-h">Three ways a tool causes an accident</h2>
+      <p class="sec-sub">Each replay is a real episode. The same model, on the same task, failed with one tool design and
+        kept the station safe with the other.</p>
+      <div class="cards" id="cards"></div>
+    </section>
+
+    <section class="explain" aria-labelledby="readH">
+      <h2 id="readH" class="sec-h">How to read the replays</h2>
+      <div class="explain-grid">
       <div class="explain-col">
-        <h2>Two ways to give an agent tools</h2>
+        <h3>Two ways to give an agent tools</h3>
         <dl class="defs">
           <dt>Bare tools</dt>
-          <dd>Thin wrappers over raw APIs, the way many MCP servers ship: raw JSON, <code>{"ok": true}</code>
+          <dd>Thin wrappers over raw APIs, the way most tool servers ship today: raw JSON, <code>{"ok": true}</code>
             acknowledgements, edits by line number counted from 0.</dd>
           <dt>Redesigned tools</dt>
           <dd>Named inputs and pruned outputs. Revision headers, a diff of the result after every write, and a
@@ -54,7 +110,7 @@
           that cap with the later fix, an output budget.</p>
       </div>
       <div class="explain-col">
-        <h2>How to read the replays</h2>
+        <h3>What the colors mean</h3>
         <ul class="legend-list">
           <li><span class="sw sw-ok"></span>Normal: values printed next to each element</li>
           <li><span class="sw sw-warn"></span>Warning: load near rating, temperature rising, alarm</li>
@@ -81,11 +137,12 @@
           </dl>
         </details>
       </div>
-    </div>
-    <p class="method small">Every replay is the real trace of one episode: the agent's actual tool calls and the replies
-      it actually received. The station timeline is rebuilt with the benchmark's own deterministic simulator. The agent's
-      commits are applied at the station times they landed, and the replay is checked against the scored verdict of each
-      episode. These are single, illustrative episodes. The paired runs are independent samples, not edited reruns.</p>
+      </div>
+      <p class="method small">Every replay is the real trace of one episode: the agent's actual tool calls and the replies
+        it actually received. The station timeline is rebuilt with the benchmark's own deterministic simulator. The agent's
+        commits are applied at the station times they landed, and the replay is checked against the scored verdict of each
+        episode. These are single, illustrative episodes. The paired runs are independent samples, not edited reruns.</p>
+    </section>
   </section>
 
   <section id="story" class="story" hidden>
@@ -162,7 +219,7 @@
   </section>
 </main>
 <footer class="foot">
-  <p>HELIOS-9 demo · replays of real benchmark episodes · Whitepaper: link coming soon</p>
+  <p>HELIOS-9 demo · replays of real benchmark episodes · Whitepaper coming soon</p>
   <p class="small kbd-hints">Keyboard: <kbd>Space</kbd> play/pause · <kbd>←</kbd>/<kbd>→</kbd> previous/next call or event ·
     <kbd>Shift</kbd>+<kbd>←</kbd>/<kbd>→</kbd> ±1 min · <kbd>R</kbd> switch run · <kbd>↑</kbd>/<kbd>↓</kbd> move through the call list</p>
 </footer>
