@@ -391,3 +391,7 @@ svg text { font-family: var(--font); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* polish: loop labels stay readable where a pipe stub crosses them; opaque top bar on small screens */
+.loop .lbl-id { paint-order: stroke; stroke: var(--panel); stroke-width: 5px; stroke-linejoin: round; }
+@media (max-width: 720px) { .topbar { background: var(--bg); backdrop-filter: none; } }
