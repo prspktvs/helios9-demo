@@ -1,4 +1,4 @@
-// Landing-page hero chart: share of benchmark incidents fixed before the deadline, bare vs redesigned tools.
+// Landing-page hero chart: share of benchmark tasks fixed before the deadline, bare vs redesigned tools.
 // Hand-drawn SVG, redrawn at the container's pixel width so text stays at its real size on every screen.
 // The numbers come from the benchmark's analysis reports; the hidden table in index.html repeats them.
 

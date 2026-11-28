@@ -12,7 +12,7 @@ Whitepaper coming soon
 
 ## The result
 
-Share of benchmark incidents fixed before the deadline (the station survived):
+Share of benchmark tasks fixed before the deadline (the station survived):
 
 | Model | Bare tools | Redesigned tools |
 |---|---|---|
@@ -68,7 +68,7 @@ The data in `data/*.json` was exported by `scripts/export_demo_replays.py` in th
    reconciler uses.
 4. The station runs past the agent's stop and through the scored 24 h settle. State is sampled every simulated minute.
 
-**Validation gate.** An episode is exported only if the replay reproduces the scored episode exactly: the same incidents
+**Validation gate.** An episode is exported only if the replay reproduces the scored episode exactly: the same accidents
 (code, entity and time), the same first failure, the same final applied manifests, the same reconciler history and the
 same station event log. The successful runs must have no incident. All six episodes pass.
 
