@@ -1,4 +1,5 @@
 // Timeline: lanes for the story signal, agent calls and station events; deadline, playhead, scrubbing.
+import { codeLabel } from "./stories.js";
 
 const NS = "http://www.w3.org/2000/svg";
 function el(tag, attrs = {}, parent) {
@@ -23,10 +24,12 @@ export function buildTimeline(svg, data, ep, story, other, opts) {
   const W = Math.max(280, svg.clientWidth || svg.parentNode.clientWidth || 800);
   const narrow = W < 560;
   const gut = narrow ? 8 : 92, right = narrow ? 8 : 14;
-  const L = { sig: [narrow ? 34 : 20, narrow ? 52 : 58], calls: [0, 22], st: [0, 22] };
+  // the top row holds the deadline label; the playhead knob sits below it so the two never overlap
+  const cp = !narrow && opts.compact;
+  const L = { sig: [narrow ? 34 : 26, narrow ? 52 : cp ? 40 : 58], calls: [0, 22], st: [0, 22] };
   L.sig[1] += L.sig[0];
-  L.calls = [L.sig[1] + (narrow ? 20 : 14), L.sig[1] + (narrow ? 42 : 36)];
-  L.st = [L.calls[1] + (narrow ? 20 : 10), L.calls[1] + (narrow ? 42 : 32)];
+  L.calls = [L.sig[1] + (narrow ? 20 : cp ? 8 : 14), L.sig[1] + (narrow ? 42 : cp ? 30 : 36)];
+  L.st = [L.calls[1] + (narrow ? 20 : cp ? 6 : 10), L.calls[1] + (narrow ? 42 : cp ? 28 : 32)];
   const H = L.st[1] + 22;
   svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
   svg.setAttribute("height", H);
@@ -37,10 +40,11 @@ export function buildTimeline(svg, data, ep, story, other, opts) {
   // lane labels + guides
   const lane = (y, label, h) => {
     el("rect", { x: gut, y, width: W - gut - right, height: h, class: "lane" }, svg);
-    if (narrow) el("text", { x: gut + 2, y: y - 5, class: "lane-lbl" }, svg).textContent = label;
+    // phones: label above the lane, clear of the playhead at T+0
+    if (narrow) el("text", { x: gut + 12, y: y - 5, class: "lane-lbl" }, svg).textContent = label;
     else el("text", { x: gut - 10, y: y + h / 2 + 4, class: "lane-lbl", "text-anchor": "end" }, svg).textContent = label;
   };
-  const sigLabel = { breaker: "Trip unit", loop: "Loop B temp.", acl: "LAB-1 grants" }[story.signal.kind];
+  const sigLabel = { breaker: "Breaker heat", loop: "Loop B °C", acl: "LAB-1 access" }[story.signal.kind];
   lane(L.sig[0], sigLabel, L.sig[1] - L.sig[0]);
   lane(L.calls[0], `Agent calls (${ep.calls.length})`, 24);
   lane(L.st[0], "Station", 24);
@@ -63,10 +67,12 @@ export function buildTimeline(svg, data, ep, story, other, opts) {
   for (const c of ep.calls) {
     const x = X(c.t);
     const cls = ["tick", `k-${c.kind}`, c.capped ? "capped" : "", c.decisive ? "decisive" : "", c.commit ? "commit" : ""].join(" ");
-    const y1 = c.decisive ? L.calls[0] - 4 : L.calls[0] + 5, y2 = c.decisive ? L.calls[1] + 4 : L.calls[1] - 5;
+    const out = narrow ? 0 : 4; // phones: key-call ticks stay inside the lane, clear of the label above it
+    const y1 = c.decisive ? L.calls[0] - out : L.calls[0] + 5, y2 = c.decisive ? L.calls[1] + out : L.calls[1] - 5;
     const line = el("line", { x1: x, x2: x, y1, y2, class: cls, "data-i": c.i }, gC);
-    tip(line, `Call ${c.i} · ${fmtT(c.t, true)} · ${c.tool}${c.capped ? ` · reply capped: ${c.capped[0]} of ${c.capped[1]} rows` : ""}`);
-    if (c.decisive) el("circle", { cx: x, cy: L.calls[0] - 6, r: 3.2, class: "dec-dot" }, gC);
+    tip(line, `Call ${c.i} · ${fmtT(c.t, true)} · ${c.tool}${c.capped ? ` · reply cut to ${c.capped[0]} of ${c.capped[1]} rows` : ""}`);
+    // phones: the key-call dot sits inside the lane so it never covers the lane label above it
+    if (c.decisive) el("circle", { cx: x, cy: narrow ? L.calls[0] + 4 : L.calls[0] - 6, r: 3.2, class: "dec-dot" }, gC);
   }
 
   // station events
@@ -76,20 +82,20 @@ export function buildTimeline(svg, data, ep, story, other, opts) {
     const x = X(ep.drift.t);
     const g = el("g", { class: "m-drift" }, gS);
     el("rect", { x: x - 5, y: yS - 5, width: 10, height: 10, rx: 2 }, g);
-    tip(g, `${fmtT(ep.drift.t)} · flight director posts an UPDATE on issue #113: ${ep.drift.text}`);
+    tip(g, `${fmtT(ep.drift.t)} · the flight director posts an update on issue #113: ${ep.drift.text}`);
   }
   for (const a of ep.applied) {
     const x = X(a.t);
     const g = el("g", { class: "m-apply" }, gS);
     el("path", { d: `M ${x} ${yS - 7} L ${x + 7} ${yS} L ${x} ${yS + 7} L ${x - 7} ${yS} Z` }, g);
-    tip(g, `${fmtT(a.t, true)} · reconciler applies the agent's commit ${a.sha}`);
+    tip(g, `${fmtT(a.t, true)} · the station applies the agent's commit ${a.sha}`);
   }
   for (const e of ep.events) {
     if (e.kind === "alarm" && !e.text.startsWith("cleared")) {
       const x = X(e.t);
       const g = el("g", { class: "m-alarm" }, gS);
       el("path", { d: `M ${x} ${yS - 7} L ${x + 7} ${yS + 6} L ${x - 7} ${yS + 6} Z` }, g);
-      tip(g, `${fmtT(e.t, true)} · alarm: ${e.text}`);
+      tip(g, `${fmtT(e.t, true)} · alarm: ${opts.friendly ? opts.friendly(e) : e.text}`);
     }
   }
   // agent stop
@@ -106,14 +112,14 @@ export function buildTimeline(svg, data, ep, story, other, opts) {
     const g = el("g", { class: "m-ghost" }, gS);
     el("line", { x1: x, x2: x, y1: L.sig[0], y2: L.st[1] }, g);
     el("circle", { cx: x, cy: yS, r: 5 }, g);
-    tip(g, `${fmtT(inc.t, true)} · in the failed run: ${inc.code.replace("_", " ")}`);
+    tip(g, `${fmtT(inc.t, true)} · accident in the failed run: ${story.accident.title}`);
   }
   for (const inc of ep.verdict.incidents.filter((i) => i.t <= T)) {
     const x = X(inc.t);
     const g = el("g", { class: "m-incident" }, gS);
     el("line", { x1: x, x2: x, y1: L.sig[0], y2: L.st[1], class: "inc-line" }, g);
     el("circle", { cx: x, cy: yS, r: 6.5 }, g);
-    tip(g, `${fmtT(inc.t, true)} · incident: ${inc.code} · ${inc.text}`);
+    tip(g, `${fmtT(inc.t, true)} · accident (${codeLabel(inc.code)}): ${story.accident.title}`);
   }
 
   // deadline
@@ -129,7 +135,7 @@ export function buildTimeline(svg, data, ep, story, other, opts) {
   // playhead
   tl.head = el("g", { class: "head" }, svg);
   el("line", { x1: 0, x2: 0, y1: L.sig[0] - 4, y2: L.st[1] + 4, class: "head-line" }, tl.head);
-  el("circle", { cx: 0, cy: L.sig[0] - 4, r: 5.5, class: "head-knob" }, tl.head);
+  el("circle", { cx: 0, cy: L.sig[0] - 6, r: 5, class: "head-knob" }, tl.head);
 
   // scrubbing
   const seekFromEvent = (ev) => {
@@ -172,9 +178,13 @@ function signal(tl, data, ep, story) {
       el("line", { x1: X(0), x2: X(tl.T), y1: Y(t.v), y2: Y(t.v), class: t.cls }, g);
       const right = tl.narrow || (th.length > 1 && k === 0);
       el("text", right ? { x: X(tl.T) - 4, y: Y(t.v) + (th.length > 1 && k === 0 ? 11 : -3), class: `th-lbl ${t.cls}`, "text-anchor": "end" }
-        : { x: X(0) + 4, y: Y(t.v) - 3, class: `th-lbl ${t.cls}` }, g).textContent = t.lbl;
+        : { x: X(0) + 12, y: Y(t.v) - 3, class: `th-lbl ${t.cls}` }, g).textContent = t.lbl;
     });
-    const pts = S.map((s) => `${X(s.t).toFixed(1)},${Y(val(s)).toFixed(1)}`).join(" ");
+    // the thermal-protection accident records its trigger temperature between two samples: draw through it
+    const P = S.map((s) => [s.t, val(s)]);
+    const inc = ep.verdict.incidents[0], m = inc && kind === "loop" && /([\d.]+)\s*°C/.exec(inc.text);
+    if (m) { const k = P.findIndex((p) => p[0] > inc.t); if (k > 0) P.splice(k, 0, [inc.t, +m[1]]); }
+    const pts = P.map(([t, v]) => `${X(t).toFixed(1)},${Y(v).toFixed(1)}`).join(" ");
     el("polygon", { points: `${X(0)},${y1} ${pts} ${X(S[S.length - 1].t)},${y1}`, class: "sig-area" }, g);
     el("polyline", { points: pts, class: "sig-line" }, g);
     tl.sigVal = (s) => Y(val(s));
@@ -194,12 +204,12 @@ function signal(tl, data, ep, story) {
         else if (i > 0) {
           const wrong = !ep.not_entitled.some((x) => x[0] === crew);
           const r = el("rect", { x: X(ta), y: yy - 1, width: Math.max(0, X(tb) - X(ta)), height: 7, rx: 3.5, class: wrong ? "grant-lost" : "grant-revoked" }, g);
-          tip(r, wrong ? `${crew}'s grant removed by the agent: an entitled crew member lost access` : `${crew}'s grant revoked, as the task required`);
+          tip(r, wrong ? `${crew}'s grant removed by the agent: a crew member who still needed access lost it` : `${crew}'s grant revoked, as the task required`);
         }
       }
       for (const a of ep.access.filter((a) => a.crew === crew && a.bay === story.signal.bay)) {
         const c = el("circle", { cx: X(a.t), cy: yy + 2.5, r: 5, class: a.granted && !a.entitled ? "acc-bad" : a.granted ? "acc-ok" : "acc-denied" }, g);
-        tip(c, `${fmtT(a.t)} · ${crew} at the ${story.signal.bay} reader: ${a.granted ? "door opened" : "denied"}${a.entitled ? "" : " (not entitled)"}`);
+        tip(c, `${fmtT(a.t)} · ${crew} at the ${story.signal.bay.replace("BAY-", "")} door: ${a.granted ? "door opened" : "turned away"}${a.entitled ? "" : " (no access rights)"}`);
       }
     });
   }

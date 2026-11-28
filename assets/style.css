@@ -1,4 +1,4 @@
-/* HELIOS-9 demo: clean engineering schematic. Colour encodes state only:
+/* HELIOS-9 demo: clean engineering schematic. Color encodes state only:
    neutral = normal, amber = warning, red = failure, blue = the agent's touch points. */
 :root {
   --bg: #f2f3f5; --panel: #ffffff; --panel-2: #f7f8fa; --ink: #11161e; --ink-2: #3a4351; --mute: #5f6a7a;
@@ -52,16 +52,25 @@ button, select, input { font: inherit; color: inherit; }
 .small { font-size: 13px; color: var(--mute); }
 .eyebrow { margin: 0 0 6px; font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--mute); }
 [hidden] { display: none !important; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 
 /* ---------------------------------------------------------------- top bar */
 .topbar { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 16px; padding: 10px 24px;
   background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line-2); }
-.brand { display: flex; align-items: center; gap: 8px; color: var(--ink); text-decoration: none; font-weight: 700; letter-spacing: .06em; }
+.brand { display: flex; align-items: center; gap: 8px; color: var(--ink); text-decoration: none; font-weight: 700; letter-spacing: .06em; white-space: nowrap; flex: none; }
 .brand svg { width: 22px; height: 22px; fill: none; stroke: var(--accent); stroke-width: 2.4; stroke-linecap: round; }
 .storynav { display: flex; gap: 4px; margin-left: auto; overflow-x: auto; }
 .storynav a { color: var(--mute); text-decoration: none; font-size: 13px; padding: 6px 10px; border-radius: 6px; white-space: nowrap; }
 .storynav a:hover { background: var(--panel); color: var(--ink); }
 .storynav a[aria-current="page"] { color: var(--ink); background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); }
+.storynav .short { display: none; }
+@media (max-width: 1100px) { .storynav .full { display: none; } .storynav .short { display: inline; } }
+@media (max-width: 640px) {
+  .storynav { gap: 6px; }
+  .storynav .short { display: none; }
+  .storynav a { min-width: 34px; min-height: 34px; padding: 0; display: inline-flex; align-items: center; justify-content: center;
+    font-weight: 600; border: 1px solid var(--line); }
+}
 .iconbtn { display: flex; align-items: center; gap: 6px; background: transparent; border: 1px solid var(--line); border-radius: 8px;
   padding: 5px 10px; cursor: pointer; font-size: 13px; color: var(--ink-2); }
 .iconbtn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
@@ -86,6 +95,7 @@ main:focus { outline: none; }
 .scard h2 { margin: 0; font-size: 22px; letter-spacing: -.01em; }
 .scard .hook { margin: 0; color: var(--ink-2); }
 .scard .meta { margin-top: auto; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding-top: 6px; }
+.scard .cta { font-size: 14px; font-weight: 600; color: var(--accent); }
 .outcomes { list-style: none; padding: 0; margin: 0; display: grid; gap: 4px; font-size: 13px; }
 .outcomes li { display: block; padding-left: 18px; text-indent: -18px; }
 .outcomes li > span:first-child { display: inline-block; width: 18px; text-indent: 0; }
@@ -107,10 +117,16 @@ main:focus { outline: none; }
 .sw-fail { border-color: var(--fail); background: var(--fail-bg); }
 .sw-accent { border-color: var(--accent); background: var(--accent-bg); }
 .method { max-width: 900px; padding-bottom: 32px; }
+.terms { margin-top: 12px; border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; background: var(--panel); }
+.terms summary { cursor: pointer; font-weight: 600; font-size: 14px; }
+.terms .defs { font-size: 14px; }
+.terms .defs dt { margin-top: 8px; }
 
 /* ---------------------------------------------------------------- story header */
 .story { padding: 14px 0 24px; }
 .story-head { display: flex; gap: 20px; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; margin-bottom: 12px; }
+.story-title { flex: 1 1 380px; min-width: 0; }
+.runpick { flex: none; }
 .story-title h1 { margin: 0; font-size: clamp(24px, 2.6vw, 30px); letter-spacing: -.015em; line-height: 1.15; }
 .task { margin: 4px 0 0; color: var(--ink-2); max-width: 760px; font-size: 14px; }
 .runpick { display: grid; gap: 6px; justify-items: end; }
@@ -123,10 +139,17 @@ main:focus { outline: none; }
 .seg .vd { font-size: 11px; font-weight: 700; letter-spacing: .04em; padding: 0 6px; border-radius: 4px; }
 .vd.fail { background: var(--fail); color: #fff; }
 .vd.pass { background: var(--pass); color: #fff; }
+/* dark theme: the bright fail/pass fills need dark text (white on them is < 3:1) */
+:root[data-theme="dark"] .vd.fail, :root[data-theme="dark"] .vd.pass, :root[data-theme="dark"] .status[data-state="fail"] .pill { color: #0b0e13; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .vd.fail, :root:not([data-theme="light"]) .vd.pass,
+  :root:not([data-theme="light"]) .status[data-state="fail"] .pill { color: #0b0e13; }
+}
 .verdict { margin: 0; font-size: 13px; color: var(--ink-2); text-align: right; max-width: 520px; }
 
 /* ---------------------------------------------------------------- stage */
 .stage { display: grid; grid-template-columns: minmax(0, 1fr) 384px; gap: 16px; align-items: start; }
+.schem[data-mode="tall"] { max-width: 440px; margin: 0 auto; }
 .left { display: grid; gap: 10px; min-width: 0; }
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); }
 .schem-card { position: relative; overflow: hidden; }
@@ -138,6 +161,13 @@ main:focus { outline: none; }
 .status-body { min-width: 0; }
 .status-t { font-weight: 600; font-size: 14.5px; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
 .status-t .when { font-weight: 500; color: var(--mute); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+/* desktop: fixed height (title + two lines of "why") so the page does not jump when the accident banner appears */
+@media (min-width: 900px) {
+  .status { height: 84px; min-height: 0; overflow: hidden; }
+  .status-t { flex-wrap: nowrap; white-space: nowrap; }
+  .status-t > :not(.when) { overflow: hidden; text-overflow: ellipsis; }
+  .status-why { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+}
 .status-why { font-size: 13px; color: var(--ink-2); margin-top: 1px; }
 .status[data-state="warn"] .pill { background: var(--warn-bg); color: var(--warn); border-color: var(--warn-2); }
 .status[data-state="fail"] { background: var(--fail-bg); }
@@ -166,7 +196,11 @@ main:focus { outline: none; }
 .env[data-state="fail"] .v { color: var(--fail); }
 
 .tl-card { padding: 10px 12px 8px; }
-.controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-bottom: 4px; }
+.ctlrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-bottom: 4px; }
+.controls, .opts { display: contents; }
+.opts > * { order: 1; }
+.controls .clock { order: 2; }
+.mini { display: none; }
 .btn { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: var(--panel); border-radius: 8px;
   padding: 6px 12px; cursor: pointer; font-size: 14px; font-weight: 500; min-height: 36px; }
 .btn svg { width: 16px; height: 16px; fill: currentColor; stroke: currentColor; stroke-width: 0; }
@@ -200,7 +234,7 @@ main:focus { outline: none; }
 .agent-head { padding: 12px 14px 10px; border-bottom: 1px solid var(--line-2); display: grid; gap: 3px; }
 .agent-model { font-weight: 700; }
 .agent-stat { font-size: 12.5px; color: var(--mute); font-variant-numeric: tabular-nums; }
-.callout { margin: 10px 10px 0; border: 1.5px solid var(--accent); border-radius: 10px; background: var(--accent-bg); padding: 10px 12px;
+.callout { margin: 10px 10px 8px; border: 1.5px solid var(--accent); border-radius: 10px; background: var(--accent-bg); padding: 10px 12px;
   max-height: 52%; overflow: auto; flex: none; }
 .callout.fail { border-color: var(--fail); background: var(--fail-bg); }
 .callout .ch { display: flex; gap: 8px; align-items: baseline; font-size: 12px; color: var(--ink-2); flex-wrap: wrap; }
@@ -211,6 +245,13 @@ main:focus { outline: none; }
 .callout pre, .obs pre { margin: 0; white-space: pre-wrap; word-break: break-word; font-size: 12px; line-height: 1.45; background: var(--panel);
   border: 1px solid var(--line); border-radius: 7px; padding: 7px 9px; max-height: 240px; overflow: auto; }
 pre.tbl { white-space: pre; overflow-x: auto; }
+.callout .lbl .hint { text-transform: none; letter-spacing: 0; color: var(--accent); font-weight: 600; }
+/* scroll shadows on wide tables: visible only where there is more to scroll to */
+pre.scrollx { background:
+  linear-gradient(to right, var(--panel) 30%, transparent) left / 24px 100% no-repeat local,
+  linear-gradient(to left, var(--panel) 30%, transparent) right / 24px 100% no-repeat local,
+  linear-gradient(to right, rgba(0, 0, 0, .14), transparent) left / 10px 100% no-repeat scroll,
+  linear-gradient(to left, rgba(0, 0, 0, .14), transparent) right / 10px 100% no-repeat scroll, var(--panel); }
 .callout pre.args { max-height: 96px; }
 pre .dl-del { color: var(--mute); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--mute) 60%, transparent); display: block; }
 pre .dl-del.bad { color: var(--fail); background: var(--fail-bg); text-decoration: none; font-weight: 600; }
@@ -219,7 +260,7 @@ pre .dl-add { color: var(--accent); background: var(--accent-bg); display: block
 pre .dl-note { color: var(--accent); font-weight: 600; display: block; }
 pre .dl-warn { color: var(--warn); background: var(--warn-bg); display: block; font-weight: 600; }
 pre .dl-ok { color: var(--ink); font-weight: 700; }
-.calls { list-style: none; margin: 0; padding: 6px 0 10px; overflow-y: auto; flex: 1; min-height: 120px; position: relative; }
+.calls { list-style: none; margin: 0; padding: 4px 0 10px; border-top: 1px solid var(--line-2); overflow-y: auto; flex: 1; min-height: 120px; position: relative; }
 .call { border-left: 3px solid transparent; }
 .call > button { all: unset; box-sizing: border-box; display: grid; grid-template-columns: 26px 52px minmax(0, 1fr); gap: 2px 8px; width: 100%;
   padding: 5px 12px 5px 10px; cursor: pointer; font-size: 13px; }
@@ -228,7 +269,8 @@ pre .dl-ok { color: var(--ink); font-weight: 700; }
 .call .t { color: var(--mute); font-variant-numeric: tabular-nums; }
 .call .l { font-weight: 600; display: flex; gap: 6px; align-items: center; min-width: 0; }
 .call .a { grid-column: 3; font-family: var(--mono); font-size: 11.5px; color: var(--mute); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.call.future { opacity: .38; }
+/* not reached yet: lighter label weight and muted color, but still >= 4.5:1 */
+.call.future .l { color: var(--mute); font-weight: 500; }
 .call.now { background: var(--panel-2); border-left-color: var(--ink); }
 .call.decisive .l::after { content: "key"; font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--accent);
   border: 1px solid var(--accent); border-radius: 4px; padding: 0 4px; }
@@ -240,7 +282,7 @@ pre .dl-ok { color: var(--ink); font-weight: 700; }
 .call .obs { display: none; grid-column: 1 / -1; padding: 2px 12px 10px 13px; }
 .call.open .obs { display: block; }
 .call.sys { font-size: 12.5px; color: var(--ink-2); padding: 6px 12px 6px 46px; border-left-color: var(--warn-2); background: var(--warn-bg); margin: 4px 0; }
-.call.sys.future { opacity: .38; }
+.call.sys.future { color: var(--mute); background: var(--panel-2); }
 .call.endrow { font-size: 12.5px; color: var(--ink-2); padding: 8px 12px 8px 46px; border-top: 1px dashed var(--line); margin-top: 6px; }
 .call.endrow q { font-style: italic; }
 
@@ -267,6 +309,17 @@ svg text { font-family: var(--font); }
 .lbl-note { fill: var(--mute); font-size: 11px; font-variant-numeric: tabular-nums; }
 .big-val { fill: var(--ink); font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .schem[data-mode="tall"] .big-val { font-size: 19px; }
+/* desktop schematic: larger labels so the smallest stays >= 9 px on screen at ~830 px wide */
+.schem[data-mode="wide"] .lbl-id { font-size: 13.5px; }
+.schem[data-mode="wide"] .lbl-val { font-size: 15px; }
+.schem[data-mode="wide"] .lbl-note, .schem[data-mode="wide"] .mod-sub, .schem[data-mode="wide"] .mod-state { font-size: 13.5px; }
+.schem[data-mode="wide"] .mod-name { font-size: 18px; }
+.schem[data-mode="wide"] .big-val { font-size: 24px; }
+.schem[data-mode="wide"] .dot-lbl { font-size: 13.5px; }
+.schem[data-mode="wide"] .touch-txt { font-size: 13.5px; }
+.schem[data-mode="tall"] .dot-lbl { font-size: 11.5px; }
+/* phones: 11.2 units keeps the smallest label >= 9 px at 360 px wide */
+.schem[data-mode="tall"] .lbl-id, .schem[data-mode="tall"] .lbl-note, .schem[data-mode="tall"] .mod-sub, .schem[data-mode="tall"] .mod-state { font-size: 11.2px; }
 .brk-box { fill: var(--panel); stroke: var(--stroke); stroke-width: 1.6; }
 .brk-wire, .brk-blade { stroke: var(--ink-2); stroke-width: 2; stroke-linecap: round; transition: transform .3s; }
 .brk[data-state="warn"] .brk-box { stroke: var(--warn-2); fill: var(--warn-bg); stroke-width: 2; }
@@ -308,7 +361,9 @@ svg text { font-family: var(--font); }
 .crew-dot.focus .dot { fill: var(--ink); stroke: var(--ink); stroke-width: 1; }
 .crew-dot[data-state="warn"] .dot { fill: var(--warn-2); }
 .crew-dot[data-state="fail"] .dot { fill: var(--fail); stroke: var(--fail-bg); stroke-width: 3; }
-.crew-dot[data-act="sleep"] .dot { opacity: .55; }
+/* asleep: hollow dot with dark number instead of a faded one (faded labels were < 3:1) */
+.crew-dot[data-act="sleep"][data-state="ok"] .dot { fill: var(--panel); stroke: var(--ink-2); stroke-width: 1.6; stroke-dasharray: 3 2; }
+.crew-dot[data-act="sleep"][data-state="ok"] .dot-lbl { fill: var(--ink); }
 .touch-ring { fill: none; stroke: var(--accent); stroke-width: 2; stroke-dasharray: 6 4; }
 .touch-tag { fill: var(--accent); }
 .touch-txt { fill: #fff; font-size: 11px; font-weight: 600; letter-spacing: .02em; }
@@ -320,7 +375,7 @@ svg text { font-family: var(--font); }
 
 /* ---------------------------------------------------------------- SVG: timeline */
 .lane { fill: var(--panel-2); stroke: var(--line-2); }
-.lane-lbl { fill: var(--mute); font-size: 11.5px; font-weight: 500; }
+.lane-lbl { fill: var(--mute); font-size: 11.5px; font-weight: 500; paint-order: stroke; stroke: var(--panel); stroke-width: 4px; stroke-linejoin: round; }
 .gridv { stroke: var(--line-2); }
 .axis { fill: var(--mute); font-size: 11px; font-variant-numeric: tabular-nums; }
 .past { fill: var(--ink); opacity: .04; pointer-events: none; }
@@ -343,7 +398,7 @@ svg text { font-family: var(--font); }
 .head-knob { fill: var(--ink); stroke: var(--panel); stroke-width: 2; }
 .th-fail { stroke: var(--fail); stroke-dasharray: 4 3; stroke-width: 1.2; }
 .th-warn { stroke: var(--warn-2); stroke-dasharray: 4 3; stroke-width: 1.2; }
-.th-lbl { fill: var(--mute); font-size: 10.5px; stroke: none; }
+.th-lbl { fill: var(--mute); font-size: 10.5px; paint-order: stroke; stroke: var(--panel-2); stroke-width: 3px; stroke-linejoin: round; }
 .th-lbl.th-fail { fill: var(--fail); }
 .th-lbl.th-warn { fill: var(--warn); }
 .sig-line { fill: none; stroke: var(--ink-2); stroke-width: 1.8; stroke-linejoin: round; }
@@ -357,16 +412,41 @@ svg text { font-family: var(--font); }
 .acc-denied { fill: var(--panel); stroke: var(--ink); stroke-width: 2; }
 
 /* ---------------------------------------------------------------- responsive */
-@media (max-width: 1180px) {
+@media (max-width: 1239px) {
   .stage { grid-template-columns: minmax(0, 1fr); }
   .agent { position: relative; top: 0; max-height: 640px; }
+}
+@media (max-width: 1180px) {
   .cards { grid-template-columns: 1fr 1fr; }
+}
+/* short desktop screens: tighter header so schematic, controls and timeline fit together */
+@media (min-width: 1240px) and (max-height: 820px) {
+  .story { padding-top: 8px; }
+  .story-head { margin-bottom: 8px; }
+  .story-title .eyebrow { margin-bottom: 2px; font-size: 11px; }
+  .story-title h1 { font-size: 24px; }
+  .task { margin-top: 2px; font-size: 13.5px; }
+  .seg button { padding: 5px 12px; }
+  .tl-card .btn, .tl-card .speed select { min-height: 32px; padding-top: 4px; padding-bottom: 4px; }
+  .left { gap: 8px; }
+  .tl-card { padding-top: 8px; }
+}
+/* phones and tablets: playback bar fixed to the bottom of the screen, so Play/step stay reachable next to the schematic */
+@media (max-width: 899px) {
+  .controls { display: flex; align-items: center; gap: 8px; position: fixed; left: 0; right: 0; bottom: 0; z-index: 6;
+    padding: 9px 16px calc(9px + env(safe-area-inset-bottom)); background: var(--panel); border-top: 1px solid var(--line);
+    box-shadow: 0 -4px 16px rgba(16, 22, 30, .08); }
+  .controls .clock { margin-left: auto; width: auto; order: 0; }
+  #clockT { font-size: 18px; }
+  .mini { display: block; position: absolute; left: 0; right: 0; top: -1px; height: 4px; background: var(--line-2); cursor: pointer; }
+  .mini-fill { height: 100%; width: 0; background: var(--accent); }
+  .opts { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+  body:has(#story:not([hidden])) { padding-bottom: 64px; }
+  html { scroll-padding-bottom: 72px; }
 }
 @media (max-width: 760px) {
   main { padding: 0 16px; }
   .topbar { padding: 8px 16px; gap: 10px; }
-  .storynav { display: none; }
-  .iconbtn { margin-left: auto; }
   .hero { padding: 32px 0 16px; }
   .lede { font-size: 16px; }
   .cards { grid-template-columns: 1fr; }
@@ -381,13 +461,17 @@ svg text { font-family: var(--font); }
   .env .v { font-size: 14px; }
   .status { min-height: 0; padding: 8px 12px; }
   .status-t { font-size: 13.5px; }
-  .controls { gap: 8px; }
-  .clock { margin-left: 0; width: 100%; order: -1; justify-content: space-between; }
   .speed span, .speed { font-size: 12px; }
   .chk { font-size: 12px; }
   .agent { max-height: 70vh; }
   .takeaway { padding: 18px; }
 }
+@media (max-width: 420px) {
+  #themeLbl { display: none; }
+  #clockUtc { display: none; }
+}
+/* keyboard hints are noise on touch screens */
+@media (hover: none) { .kbd-hints { display: none; } }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }

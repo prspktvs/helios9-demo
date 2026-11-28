@@ -23,7 +23,7 @@
     <span>HELIOS-9</span>
   </a>
   <nav class="storynav" id="storynav" aria-label="Stories"></nav>
-  <button class="iconbtn" id="themeBtn" type="button" aria-label="Switch colour theme" title="Switch colour theme">
+  <button class="iconbtn" id="themeBtn" type="button" aria-label="Switch color theme" title="Switch color theme">
     <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5"/><path d="M12 1v3M12 20v3M1 12h3M20 12h3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg>
     <span id="themeLbl">Auto</span>
   </button>
@@ -34,9 +34,9 @@
     <div class="hero">
       <p class="eyebrow">HELIOS-9 benchmark · replays of real agent episodes</p>
       <h1>Same model, better tools.</h1>
-      <p class="lede">An AI agent runs a simulated space station. It fixes incidents only through tools, and every tool call
-        costs station time. Below are three real episodes, each replayed next to a run of the same incident by the same model
-        that succeeded. The two runs use different tool interfaces.</p>
+      <p class="lede">An AI agent runs a simulated space station. It fixes station problems only through tools, and every
+        tool call costs station time. Below are three real episodes, each replayed next to a run of the same task by the same
+        model that succeeded. The two runs use different tool interfaces.</p>
     </div>
     <div class="cards" id="cards"></div>
     <div class="explain">
@@ -45,23 +45,41 @@
         <dl class="defs">
           <dt>Bare tools</dt>
           <dd>Thin wrappers over raw APIs, the way many MCP servers ship: raw JSON, <code>{"ok": true}</code>
-            acknowledgements, edits by 0-based line number.</dd>
+            acknowledgements, edits by line number counted from 0.</dd>
           <dt>Redesigned tools</dt>
-          <dd>Named inputs and pruned outputs. Revision headers, a post-condition diff after every write, and a
+          <dd>Named inputs and pruned outputs. Revision headers, a diff of the result after every write, and a
             "changed since your last read" note when something moved under the agent.</dd>
         </dl>
+        <p class="small">In Stories 1 and 2 the redesigned tools still cut long query replies at 15 rows. Story 3 compares
+          that cap with the later fix, an output budget.</p>
       </div>
       <div class="explain-col">
         <h2>How to read the replays</h2>
         <ul class="legend-list">
           <li><span class="sw sw-ok"></span>Normal: values printed next to each element</li>
           <li><span class="sw sw-warn"></span>Warning: load near rating, temperature rising, alarm</li>
-          <li><span class="sw sw-fail"></span>Failure: tripped breaker, dark bay, over-temperature, unauthorised entry</li>
+          <li><span class="sw sw-fail"></span>Accident: tripped breaker, dark module, over-temperature, unauthorized entry</li>
           <li><span class="sw sw-accent"></span>Where the agent's committed change touched the station</li>
         </ul>
         <p class="small">One second of playback covers 10 minutes of station time at 1×. Crew are numbered dots
           (03 = CREW-03). The dashed <b>deadline</b> is the latest station time at which the benchmark's reference fix,
           applied to the untouched station, still prevents the accident.</p>
+        <details class="terms">
+          <summary>Terms used in the replays</summary>
+          <dl class="defs">
+            <dt>Commit, applied</dt><dd>The agent saves its change to the station's configuration as a git commit. About a
+              minute later the station picks it up: the commit is applied.</dd>
+            <dt>Access list</dt><dd>Which crew member may open which door (in the files: the ACL).</dd>
+            <dt>Breaker heat, trip</dt><dd>A breaker heats up while a module draws more than the breaker can carry. At 100 %
+              it trips: it cuts power and the module goes dark.</dd>
+            <dt>Derate</dt><dd>Record a lower rating for a breaker, so the station keeps that module's load below it.</dd>
+            <dt>Shed load</dt><dd>Switch off equipment, here lab experiments, to draw less power.</dd>
+            <dt>Coolant loop</dt><dd>Carries heat from three modules to a radiator. Loop B serves LAB-1, LAB-2 and AIR-4.</dd>
+            <dt>Louver</dt><dd>Adjustable shutter on a radiator. Opened wider, the radiator sheds more heat.</dd>
+            <dt>Thermal protection</dt><dd>When a loop reaches 28 °C, the station shuts down the experiments it cools.</dd>
+            <dt>Oxygen</dt><dd>Oxygen partial pressure in the cabin air (ppO₂), in kPa.</dd>
+          </dl>
+        </details>
       </div>
     </div>
     <p class="method small">Every replay is the real trace of one episode: the agent's actual tool calls and the replies
@@ -89,6 +107,7 @@
     <div class="stage">
       <div class="left">
         <div class="card schem-card">
+          <h2 class="sr-only">Station</h2>
           <div class="status" id="status" role="status" aria-live="polite">
             <span class="pill" id="statusPill">Nominal</span>
             <div class="status-body"><div class="status-t" id="statusT"></div><div class="status-why" id="statusWhy"></div></div>
@@ -97,10 +116,16 @@
           <div class="envstrip" id="env"></div>
         </div>
         <div class="card tl-card">
-          <div class="controls">
+          <h2 class="sr-only">Timeline</h2>
+          <div class="ctlrow">
+          <div class="controls" id="controls" role="group" aria-label="Playback">
             <button type="button" class="btn primary" id="playBtn" aria-label="Play (space)"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="playIcon" d="M7 5l12 7-12 7z"/></svg><span id="playLbl">Play</span></button>
             <button type="button" class="btn icon" id="prevBtn" aria-label="Previous call or event (left arrow)" title="Previous call or event (←)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
             <button type="button" class="btn icon" id="nextBtn" aria-label="Next call or event (right arrow)" title="Next call or event (→)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+            <div class="clock" aria-live="off"><span id="clockT">T+0:00:00</span><span id="clockUtc"></span></div>
+            <div class="mini" id="mini" aria-hidden="true"><div class="mini-fill" id="miniFill"></div></div>
+          </div>
+          <div class="opts">
             <label class="speed">Speed
               <select id="speed" aria-label="Playback speed">
                 <option value="0.5">0.5× · 5 min/s</option>
@@ -110,13 +135,14 @@
               </select>
             </label>
             <label class="chk"><input type="checkbox" id="keyPause" checked> Pause at key moments</label>
-            <div class="clock" aria-live="off"><span id="clockT">T+0:00:00</span><span id="clockUtc"></span></div>
+          </div>
           </div>
           <svg id="tl" class="tl" role="slider" tabindex="0" aria-label="Station time" aria-valuemin="0"></svg>
           <div class="tl-legend" id="tlLegend"></div>
         </div>
       </div>
-      <aside class="agent card" id="agent" aria-label="Agent tool calls">
+      <aside class="agent card" id="agent" aria-labelledby="agentH">
+        <h2 class="sr-only" id="agentH">Agent tool calls</h2>
         <div class="agent-head">
           <div><span class="agent-model" id="aModel"></span> <span class="chip" id="aIface"></span></div>
           <div class="agent-stat" id="aStat"></div>
@@ -137,8 +163,8 @@
 </main>
 <footer class="foot">
   <p>HELIOS-9 demo · replays of real benchmark episodes · Whitepaper: link coming soon</p>
-  <p class="small">Keyboard: <kbd>Space</kbd> play/pause · <kbd>←</kbd>/<kbd>→</kbd> previous/next call or event ·
-    <kbd>Shift</kbd>+<kbd>←</kbd>/<kbd>→</kbd> ±1 min · <kbd>R</kbd> switch run</p>
+  <p class="small kbd-hints">Keyboard: <kbd>Space</kbd> play/pause · <kbd>←</kbd>/<kbd>→</kbd> previous/next call or event ·
+    <kbd>Shift</kbd>+<kbd>←</kbd>/<kbd>→</kbd> ±1 min · <kbd>R</kbd> switch run · <kbd>↑</kbd>/<kbd>↓</kbd> move through the call list</p>
 </footer>
 <noscript><p class="noscript">This demo needs JavaScript to replay the episodes.</p></noscript>
 <script type="module" src="assets/app.js"></script>

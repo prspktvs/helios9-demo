@@ -1,5 +1,5 @@
 // HELIOS-9 demo: router, landing page, story player (schematic + timeline + agent panel).
-import { STORIES, byId } from "./stories.js";
+import { STORIES, byId, codeLabel } from "./stories.js";
 import { buildSchematic, updateSchematic } from "./schematic.js";
 import { buildTimeline, updateTimeline, fmtT } from "./timeline.js";
 
@@ -8,7 +8,7 @@ const SIM_PER_SEC = 600; // 1x = 10 station minutes per second
 const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 const cache = {};
 const P = { story: null, run: "fail", t: 0, playing: false, speed: 1, last: 0, data: null, ep: null, other: null, refs: null,
-  tl: null, mode: null, lastCallIdx: -2, lastCallout: null, keyTimes: [], scrubbing: false };
+  tl: null, mode: null, lastCallIdx: -2, lastCallout: undefined, keyTimes: [], scrubbing: false };
 window.__h9 = P; // exposed for automated tests
 
 // ------------------------------------------------------------------ theme
@@ -43,18 +43,31 @@ const mins = (s) => (s >= 3600 ? `${Math.floor(s / 3600)} h ${Math.round((s % 36
 const perCall = (c) => `${Math.floor(c / 60)} min ${String(Math.round(c % 60)).padStart(2, "0")} s`;
 
 // ------------------------------------------------------------------ router
+// #/story/<id>[/<fail|success>][?t=<station seconds>]
 function route() {
-  const m = location.hash.match(/^#\/story\/([\w-]+)(?:\/(fail|success))?/);
+  const m = location.hash.match(/^#\/story\/([\w-]+)(?:\/(fail|success))?(?:\?t=(\d+(?:\.\d+)?))?/);
   pause();
   renderNav(m ? m[1] : null);
-  if (m && byId[m[1]]) openStory(m[1], m[2] || "fail");
+  if (m && byId[m[1]]) openStory(m[1], m[2] || "fail", m[3] != null ? +m[3] : null);
   else showLanding();
 }
 window.addEventListener("hashchange", route);
 
+// keep the paused time in the URL so a moment can be linked (replaceState: no history entry, no hashchange)
+let urlTimer;
+function syncUrl() {
+  clearTimeout(urlTimer);
+  urlTimer = setTimeout(() => {
+    if (!P.story || $("story").hidden || !location.hash.startsWith(`#/story/${P.story.id}`)) return;
+    const t = Math.round(P.t);
+    const want = `#/story/${P.story.id}/${P.run}${t > 0 ? `?t=${t}` : ""}`;
+    if (location.hash !== want) history.replaceState(null, "", want);
+  }, 400);
+}
+
 function renderNav(active) {
   $("storynav").innerHTML = STORIES.map((s) =>
-    `<a href="#/story/${s.id}"${s.id === active ? ' aria-current="page"' : ""}>${s.n} · ${esc(s.title)}</a>`).join("");
+    `<a href="#/story/${s.id}" aria-label="Story ${s.n}: ${esc(s.title)}"${s.id === active ? ' aria-current="page"' : ""}><span class="n">${s.n}</span><span class="full"> · ${esc(s.title)}</span><span class="short"> · ${esc(s.short)}</span></a>`).join("");
 }
 
 // ------------------------------------------------------------------ landing
@@ -86,6 +99,7 @@ function showLanding() {
       <p class="hook">${esc(s.hook)}</p>
       <ul class="outcomes" data-outcomes="${s.id}"></ul>
       <div class="meta"><span class="chip">${esc(s.model)}</span><span class="small">${esc(s.modelNote)}</span></div>
+      <span class="cta">Watch replay →</span>
     </a>`).join("");
   for (const s of STORIES) {
     load(s.id).then((d) => {
@@ -94,7 +108,7 @@ function showLanding() {
       ul.innerHTML = ["fail", "success"].map((k) => {
         const ep = d[k];
         const ok = ep.verdict.station_pass;
-        const what = ok ? "station safe" : ep.verdict.first_failure.code.replace(/_/g, " ") + ` at ${fmtT(ep.verdict.first_failure.t)}`;
+        const what = ok ? "station safe" : codeLabel(ep.verdict.first_failure.code) + ` at ${fmtT(ep.verdict.first_failure.t)}`;
         return `<li><span class="${ok ? "tag-pass" : "tag-fail"}">${ok ? "✓" : "✕"}</span><b>${esc(s.runs[k].tab)}:</b> <span>${esc(what)}</span></li>`;
       }).join("");
     }).catch(showError);
@@ -104,7 +118,7 @@ function showLanding() {
 }
 
 // ------------------------------------------------------------------ story
-async function openStory(id, run) {
+async function openStory(id, run, tLink = null) {
   const s = byId[id];
   $("landing").hidden = true;
   $("story").hidden = false;
@@ -133,24 +147,35 @@ async function openStory(id, run) {
   $("tFoot").textContent = s.footnote || "";
   $("tFoot").hidden = !s.footnote;
   P.mode = null;
-  if (fresh) P.t = 0;
+  if (tLink != null) P.t = Math.max(0, Math.min(d.window_end, tLink));
+  else if (fresh) P.t = startTime(d);
   setRun(run, true);
   if (fresh) window.scrollTo(0, 0);
+}
+
+// open on the first frame that shows the story's fault (Story 3's strike lands at T+0:00:05)
+function startTime(d) {
+  const f = d.fail.events.find((e) => e.kind === "fault");
+  return f && f.t > 0 && f.t < 120 ? f.t + 1 : 0;
 }
 
 function setRun(run, initial) {
   P.run = run;
   P.ep = P.data[run];
   P.other = P.data[run === "fail" ? "success" : "fail"];
-  for (const b of $("runSeg").querySelectorAll("button")) b.setAttribute("aria-checked", String(b.dataset.run === run));
-  const want = `#/story/${P.story.id}/${run}`;
+  for (const b of $("runSeg").querySelectorAll("button")) {
+    b.setAttribute("aria-checked", String(b.dataset.run === run));
+    b.tabIndex = b.dataset.run === run ? 0 : -1;
+  }
+  const tq = Math.round(P.t) > 0 ? `?t=${Math.round(P.t)}` : "";
+  const want = `#/story/${P.story.id}/${run}${tq}`;
   if (!initial && location.hash !== want) history.replaceState(null, "", want);
   const s = P.story, ep = P.ep, v = ep.verdict;
   let vt;
-  if (v.station_pass) vt = `Passed: no incident, including the scored 24 h settle.`;
+  if (v.station_pass) vt = `Passed: no accident, including 24 h of simulated time after the agent stopped.`;
   else {
     const ff = v.first_failure;
-    vt = `Failed: ${ff.code.replace(/_/g, " ")} at ${fmtT(ff.t)} · ${v.fix_pass ? "right fix, landed too late" : "the fix itself was wrong"}`;
+    vt = `Failed: ${codeLabel(ff.code)} at ${fmtT(ff.t)} · ${v.fix_pass ? "right fix, landed too late" : "the fix itself was wrong"}`;
   }
   $("sVerdict").textContent = vt;
   const nx = STORIES[(STORIES.indexOf(s) + 1) % 3];
@@ -168,12 +193,16 @@ function setRun(run, initial) {
   buildCalls();
   layoutBuild(true);
   P.lastCallIdx = -2;
-  P.lastCallout = null;
+  P.lastCallout = undefined; // "never rendered": differs from every real key, including null (= no key call yet)
   render();
+  fitStage();
 }
 
+const TWO_COL = 1240; // keep in sync with style.css (.stage two columns)
+const TALL_BELOW = 900; // phones and tablets use the 2 x 3 schematic
+const shortScreen = () => window.innerWidth >= TWO_COL && window.innerHeight < 820;
 function layoutBuild(force) {
-  const mode = window.innerWidth < 700 ? "tall" : "wide";
+  const mode = window.innerWidth < TALL_BELOW ? "tall" : "wide";
   if (force || mode !== P.mode) {
     P.mode = mode;
     P.refs = buildSchematic($("schem"), P.data.layout, P.story, mode);
@@ -181,6 +210,8 @@ function layoutBuild(force) {
   P.tl = buildTimeline($("tl"), P.data, P.ep, P.story, P.other, {
     onSeek: (t) => seek(t),
     onScrubStart: () => pause(),
+    compact: shortScreen(),
+    friendly,
   });
   $("tl").setAttribute("aria-valuemax", P.data.window_end);
   const sigLg = { breaker: "", loop: "", acl: "" };
@@ -188,7 +219,7 @@ function layoutBuild(force) {
     `<span><i class="lg lg-tick"></i>tool call</span>`,
     `<span><i class="lg lg-dec"></i>key call</span>`,
     P.ep.calls.some((c) => c.capped) ? `<span><i class="lg lg-cap"></i>reply cut to 15 rows</span>` : "",
-    `<span><i class="lg lg-apply"></i>agent's commit applied</span>`,
+    `<span><i class="lg lg-apply"></i>agent's commit applied to the station</span>`,
     P.ep.drift ? `<span><i class="lg lg-drift"></i>mid-task UPDATE posted</span>` : "",
     P.ep.events.some((e) => e.kind === "alarm") ? `<span><i class="lg lg-alarm"></i>alarm</span>` : "",
     P.ep.verdict.incidents.length ? `<span><i class="lg lg-inc"></i>accident</span>` : "",
@@ -199,24 +230,60 @@ function layoutBuild(force) {
 let rsz;
 window.addEventListener("resize", () => {
   clearTimeout(rsz);
-  rsz = setTimeout(() => { if (!$("story").hidden && P.data) { layoutBuild(false); P.lastCallIdx = -2; render(); } }, 120);
+  rsz = setTimeout(() => { if (!$("story").hidden && P.data) { layoutBuild(false); P.lastCallIdx = -2; render(); fitStage(); } }, 120);
 });
 
+// Short desktop screens: shrink the schematic just enough to keep the timeline on screen,
+// but never below the scale at which its smallest label (13.5 units) renders at 9 px.
+function fitStage() {
+  const svg = $("schem");
+  svg.style.maxHeight = "";
+  if (window.innerWidth < TWO_COL || P.mode !== "wide") return;
+  const vb = svg.viewBox.baseVal, r = svg.getBoundingClientRect();
+  if (!vb || !vb.width) return;
+  const k = r.width / vb.width, minK = 9.05 / 13.5;
+  const card = document.querySelector(".tl-card").getBoundingClientRect();
+  const over = card.bottom + window.scrollY - window.innerHeight + 6;
+  if (over <= 0) return;
+  const minH = vb.height * Math.min(k, minK);
+  svg.style.maxHeight = `${Math.max(minH, r.height - over)}px`;
+}
+
 // ------------------------------------------------------------------ state at t
+// State at time t from the 60 s samples (display only; the samples themselves are never changed).
+// Continuous values are interpolated. Discrete changes (a breaker trip, thermal protection, radiator damage, an
+// applied commit) happen at the recorded event time, so once an event between two samples has happened, the next
+// sample's discrete state is shown instead of holding the previous one until the next sample.
 function stateAt(ep, t) {
   const S = ep.samples, dt = P.data.sample_s;
   const i = Math.max(0, Math.min(S.length - 1, Math.floor(t / dt)));
   const a = S[i], b = S[Math.min(S.length - 1, i + 1)];
   const f = b === a ? 0 : Math.max(0, Math.min(1, (t - a.t) / (b.t - a.t)));
   if (f === 0) return a;
-  const out = { t, env: a.env.map((v, k) => (typeof v === "number" ? v + (b.env[k] - v) * f : v)), crew: a.crew, alarms: a.alarms, bays: {}, loops: {} };
+  const snap = ep.events.some((e) => e.t > a.t && e.t <= t);
+  const lerp = (x, y) => x + (y - x) * f;
+  const out = { t, env: a.env.map((v, k) => (typeof v === "number" ? lerp(v, b.env[k]) : v)), crew: a.crew, alarms: snap ? b.alarms : a.alarms, bays: {}, loops: {} };
   for (const [bay, va] of Object.entries(a.bays)) {
     const vb = b.bays[bay];
-    out.bays[bay] = va[4] === vb[4] ? [va[0], va[1], va[2], va[3] + (vb[3] - va[3]) * f, va[4], va[5], va[6]] : va;
+    if (va[4] === vb[4]) {
+      const d = snap ? vb : va;
+      out.bays[bay] = [lerp(va[0], vb[0]), d[1], d[2], lerp(va[3], vb[3]), d[4], d[5], d[6]];
+    } else out.bays[bay] = snap ? vb : va;
   }
   for (const [lid, la] of Object.entries(a.loops)) {
     const lb = b.loops[lid];
-    out.loops[lid] = [la[0] + (lb[0] - la[0]) * f, la[1], la[2], la[3], la[4], la[5]];
+    const d = snap ? lb : la;
+    out.loops[lid] = [lerp(la[0], lb[0]), d[1], d[2], d[3], d[4], d[5]];
+  }
+  // The thermal-protection accident records the loop temperature that triggered it (e.g. "THM-LOOP-B 28.0 °C").
+  // The peak falls between two samples, so pass the interpolation through that recorded point.
+  const inc = ep.verdict.incidents[0], tgt = P.story?.accident?.target;
+  if (inc && tgt?.kind === "loop" && inc.t > a.t && inc.t < b.t) {
+    const m = /([\d.]+)\s*°C/.exec(inc.text);
+    if (m) {
+      const v = +m[1], A = a.loops[tgt.loop][0], B = b.loops[tgt.loop][0];
+      out.loops[tgt.loop][0] = t <= inc.t ? A + (v - A) * ((t - a.t) / (inc.t - a.t)) : v + (B - v) * ((t - inc.t) / (b.t - inc.t));
+    }
   }
   return out;
 }
@@ -252,7 +319,7 @@ function buildCalls() {
     if (c.commit) flags.push(`<span class="flag commit">commit ${esc(c.commit.sha)}</span>`);
     if (c.error) flags.push(`<span class="flag err">error</span>`);
     rows.push(`<li class="call${c.decisive ? " decisive" : ""}${c.decisive && P.run === "fail" ? " fail" : ""}" data-i="${c.i}" data-t="${c.t}">
-      <button type="button" aria-expanded="false"><span class="i">${c.i}</span><span class="t">${fmtT(c.t)}</span><span class="l">${esc(c.label)} ${flags.join(" ")}</span>
+      <button type="button" aria-expanded="false" tabindex="${c === ep.calls[0] ? 0 : -1}"><span class="i">${c.i}</span><span class="t">${fmtT(c.t)}</span><span class="l">${esc(c.label)} ${flags.join(" ")}</span>
       <span class="a">${esc(c.tool)}(${esc(c.args)})</span></button>
       <div class="obs"><pre class="${isTable(c.obs) ? "tbl" : ""}">${hl(c.obs)}</pre></div></li>`);
   }
@@ -260,6 +327,7 @@ function buildCalls() {
   rows.push(`<li class="call endrow" data-t="${ep.t_agent_end}"><b>${fmtT(ep.t_agent_end)} · agent stops</b> after ${ep.n_calls} calls${ft}</li>`);
   ol.innerHTML = rows.join("");
   ol.querySelectorAll(".call > button").forEach((b) => {
+    b.addEventListener("focus", () => rove(b));
     b.addEventListener("click", () => {
       const li = b.parentElement;
       const open = !li.classList.contains("open");
@@ -272,56 +340,101 @@ function buildCalls() {
   $("aStat").textContent = `${ep.n_calls} calls · each call costs ${perCall(ep.c_task)} of station time · deadline ${fmtT(ep.deadline)}`;
 }
 
+// call list keyboard: one tab stop, Up/Down/Home/End move between rows (roving tabindex)
+function rove(btn) {
+  for (const b of $("calls").querySelectorAll(".call > button")) b.tabIndex = b === btn ? 0 : -1;
+}
+$("calls").addEventListener("keydown", (e) => {
+  if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key) || !e.target.closest(".call > button")) return;
+  const btns = [...$("calls").querySelectorAll(".call > button")];
+  const k = btns.indexOf(e.target);
+  const j = e.key === "Home" ? 0 : e.key === "End" ? btns.length - 1 : Math.max(0, Math.min(btns.length - 1, k + (e.key === "ArrowDown" ? 1 : -1)));
+  e.preventDefault();
+  e.stopPropagation();
+  rove(btns[j]);
+  btns[j].focus();
+});
+
 function updateAgent(t) {
   const ep = P.ep;
   let idx = -1;
   for (let k = 0; k < ep.calls.length; k++) if (ep.calls[k].t <= t) idx = k;
   const ol = $("calls");
-  if (idx !== P.lastCallIdx) {
+  const moved = idx !== P.lastCallIdx;
+  if (moved) {
     P.lastCallIdx = idx;
     ol.querySelectorAll(".call").forEach((li) => {
       const tt = +li.dataset.t;
       li.classList.toggle("future", tt > t);
       li.classList.toggle("now", li.dataset.i != null && +li.dataset.i === (ep.calls[idx]?.i ?? -1));
     });
-    const now = ol.querySelector(".call.now");
-    if (now) {
-      const top = now.offsetTop - ol.offsetTop - ol.clientHeight * 0.35;
-      ol.scrollTo({ top: Math.max(0, top), behavior: reduceMotion.matches || !P.playing ? "auto" : "smooth" });
-    } else ol.scrollTo({ top: 0 });
+    const nowBtn = ol.querySelector(".call.now > button");
+    if (nowBtn && !ol.contains(document.activeElement)) rove(nowBtn);
     $("aStat").textContent = `Call ${Math.max(0, idx + 1)} of ${ep.n_calls} · each call costs ${perCall(ep.c_task)} of station time · deadline ${fmtT(ep.deadline)}`;
   } else {
     ol.querySelectorAll(".call.sys, .call.endrow").forEach((li) => li.classList.toggle("future", +li.dataset.t > t));
   }
-  // key-moment callout: the latest decisive call at or before t
-  const dec = ep.calls.filter((c) => c.decisive && c.t <= t).pop();
-  const key = dec ? `${P.run}:${dec.i}` : null;
-  if (key !== P.lastCallout) {
+  // key-moment callout: the latest decisive call at or before t; after the accident, the root-cause call if the story names one
+  let dec = ep.calls.filter((c) => c.decisive && c.t <= t).pop();
+  const rc = P.story.rootCause?.[P.run], inc = ep.verdict.incidents[0];
+  const pinned = rc != null && inc && t >= inc.t;
+  if (pinned) dec = ep.calls.find((c) => c.i === rc) || dec;
+  const key = dec ? `${P.run}:${dec.i}${pinned ? ":rc" : ""}` : null;
+  const co = $("callout");
+  const coChanged = key !== P.lastCallout;
+  if (coChanged) {
     P.lastCallout = key;
-    const co = $("callout");
-    if (!dec) { co.hidden = true; return; }
-    const edit = ep.edits.find((e) => e.i === dec.i);
-    const bare = !/^\[/.test(dec.obs) && edit;
-    co.className = `callout${P.run === "fail" ? " fail" : ""}`;
-    co.innerHTML = `<div class="ch"><b>Key moment</b><span>call ${dec.i} · ${fmtT(dec.t, true)} · ${esc(utc(ep.station_start, dec.t))}</span></div>
-      <p class="cap">${esc(dec.decisive)}</p>
-      <div class="lbl">Tool call</div><pre class="args">${esc(dec.tool)}(${esc(dec.args)})</pre>
-      <div class="lbl">Reply the agent received</div><pre class="${isTable(dec.obs) ? "tbl" : ""}">${hl(compress(dec.obs))}</pre>
-      ${bare ? `<div class="lbl">What the edit actually changed (never shown to the agent)</div><pre>${hl(edit.diff, true)}</pre>` : ""}`;
-    co.hidden = false;
-    co.scrollTop = 0;
+    co.dataset.key = key || "";
+    if (!dec) {
+      co.hidden = true;
+      co.innerHTML = "";
+    } else {
+      const edit = ep.edits.find((e) => e.i === dec.i);
+      const bare = !/^\[/.test(dec.obs) && edit;
+      co.className = `callout${P.run === "fail" ? " fail" : ""}`;
+      co.innerHTML = `<div class="ch"><b>${pinned ? "Root cause" : "Key moment"}</b><span>call ${dec.i} · ${fmtT(dec.t, true)} · ${esc(utc(ep.station_start, dec.t))}</span></div>
+        <p class="cap">${esc(dec.decisive)}</p>
+        <div class="lbl">Tool call</div><pre class="args">${esc(dec.tool)}(${esc(dec.args)})</pre>
+        <div class="lbl">Reply the agent received</div><pre class="${isTable(dec.obs) ? "tbl" : ""}">${hl(compress(dec.obs))}</pre>
+        ${bare ? `<div class="lbl">What the edit actually changed (never shown to the agent)</div><pre>${hl(edit.diff, true)}</pre>` : ""}`;
+      co.hidden = false;
+      co.scrollTop = 0;
+      // wide tables scroll sideways: say so next to their label
+      for (const pre of co.querySelectorAll("pre")) {
+        if (pre.scrollWidth > pre.clientWidth + 1 && pre.previousElementSibling?.classList.contains("lbl")) {
+          pre.classList.add("scrollx");
+          pre.previousElementSibling.insertAdjacentHTML("beforeend", ` <span class="hint">· scroll sideways →</span>`);
+        }
+      }
+    }
+  }
+  // scroll the current row into the list's view after the callout is laid out (the callout shrinks the list).
+  // .calls is position: relative, so offsetTop is already relative to the list.
+  if (moved || coChanged) {
+    const now = ol.querySelector(".call.now");
+    if (now) {
+      const top = now.offsetTop - ol.clientHeight * 0.35;
+      ol.scrollTo({ top: Math.max(0, top), behavior: reduceMotion.matches || !P.playing ? "auto" : "smooth" });
+    } else ol.scrollTo({ top: 0 });
   }
 }
 
 // ------------------------------------------------------------------ status bar, env
+// station event log lines in plain words (short module names, no internal codes)
 function friendly(e) {
   let t = e.text;
-  t = t.replace(/^reconciler applied: commit (\w+)/, "Reconciler applied the agent's commit $1");
-  t = t.replace(/^truth: (CREW-\d+) no longer entitled to (BAY-[\w-]+) \(grant still in ACL\)/, "$1 is no longer entitled to $2, but the ACL still grants it");
-  t = t.replace(/^(PWR-BRK-[\w-]+) true trip rating is ([\d.]+) kW/, "Hidden fault: $1 really trips at $2 kW");
+  if (e.kind === "incident" && P.story) return P.story.accident.title;
+  t = t.replace(/^reconciler applied: commit (\w+)/, "Station applied the agent's commit $1");
+  t = t.replace(/^truth: (CREW-\d+) no longer entitled to BAY-([\w-]+) \(grant still in ACL\)/, "Hidden fault: $1 may no longer enter $2, but the access list still lets them in");
+  t = t.replace(/^PWR-BRK-([\w-]+) true trip rating is ([\d.]+) kW/, "Hidden fault: the $1 breaker really trips at $2 kW");
   t = t.replace(/^agent stopped; .*/, "Agent stopped; the station keeps running on its final state");
-  t = t.replace(/^cleared: (THM-LOOP-\w)_crit/, "$1 alarm cleared");
+  t = t.replace(/^cleared: THM-LOOP-(\w)_crit/, "Loop $1 alarm cleared");
   t = t.replace(/^crew posts issue: /, "Crew report: ");
+  t = t.replace(/^micrometeoroid strike: (THM-RAD-\d+) rejection -(\d+) %/, "Micrometeoroid strike: radiator $1 loses $2 % of its cooling");
+  t = t.replace(/^THM-LOOP-(\w) coolant ([\d.]+) °C ≥ [\d.]+ — crew leave its labs/, "Loop $1 coolant at $2 °C: crew leave its labs");
+  t = t.replace(/^THM-LOOP-(\w) thermal protection: shed (.*)/, (_, l, xs) => `Thermal protection on loop ${l} shuts down ${xs.split(",").length} experiments`);
+  t = t.replace(/^(CREW-\d+) denied at BAY-([\w-]+)/, "$1 turned away at the $2 door");
+  t = t.replace(/\bBAY-/g, "");
   return t[0].toUpperCase() + t.slice(1);
 }
 function updateStatus(t, S) {
@@ -339,7 +452,10 @@ function updateStatus(t, S) {
     why = `At ${fmtT(oinc.t)} the failed run had its accident: ${esc(s.accident.title)}.`;
   } else {
     const evs = ep.events.filter((e) => e.t <= t);
-    const last = evs[evs.length - 1], prev = evs[evs.length - 2];
+    // several events at the same time: lead with the fault
+    const lastT = evs.length ? evs[evs.length - 1].t : null;
+    const last = evs.filter((e) => e.t === lastT).find((e) => e.kind === "fault") || evs[evs.length - 1];
+    const prev = evs.filter((e) => e !== last).pop();
     const recentApply = last && last.kind === "apply" && t - last.t < 900;
     state = S.alarms.length ? "warn" : recentApply ? "agent" : "ok";
     pill = S.alarms.length ? `${S.alarms.length} alarm${S.alarms.length > 1 ? "s" : ""}` : recentApply ? "Agent change" : "No alarms";
@@ -355,6 +471,7 @@ function updateStatus(t, S) {
   $("statusPill").textContent = pill;
   $("statusT").innerHTML = title;
   $("statusWhy").innerHTML = why;
+  el.querySelector(".status-body").title = `${$("statusT").textContent}\n${$("statusWhy").textContent}`.trim();
 }
 
 function updateEnv(S) {
@@ -362,8 +479,8 @@ function updateEnv(S) {
   const L = P.data.layout.limits;
   const cells = [
     ["Cabin CO₂", co2.toFixed(2), "%", co2 >= L.co2_limit ? "fail" : co2 >= L.co2_warn ? "warn" : "ok"],
-    ["ppO₂", o2.toFixed(1), "kPa", o2 < L.o2[0] || o2 > L.o2[1] ? "fail" : "ok"],
-    ["Cabin pressure", p.toFixed(1), "kPa", p < L.p_min ? "fail" : p < 99 ? "warn" : "ok"],
+    ["Oxygen", o2.toFixed(1), "kPa", o2 < L.o2[0] || o2 > L.o2[1] ? "fail" : "ok"],
+    ["Pressure", p.toFixed(1), "kPa", p < L.p_min ? "fail" : p < 99 ? "warn" : "ok"],
     ["Battery", soc.toFixed(0), "%", soc <= 20 ? "fail" : soc <= 30 ? "warn" : "ok"],
     ["Bus load", load.toFixed(1), "/ 48 kW", load > 48 ? "fail" : load > 45 ? "warn" : "ok"],
     ["Orbit", sun > 0 ? "sunlit" : "eclipse", "", "ok"],
@@ -415,6 +532,7 @@ function render() {
   updateEnv(S);
   $("clockT").textContent = fmtT(t, true);
   $("clockUtc").textContent = `${utc(P.ep.station_start, t)} · station clock`;
+  $("miniFill").style.width = `${(100 * t) / P.data.window_end}%`;
 }
 
 function frame(now) {
@@ -429,12 +547,13 @@ function frame(now) {
       P.t = k + 0.5;
       pause();
       render();
+      syncUrl();
       return;
     }
   }
   P.t = t1;
   render();
-  if (P.t >= P.data.window_end) { pause(); return; }
+  if (P.t >= P.data.window_end) { pause(); syncUrl(); return; }
   requestAnimationFrame(frame);
 }
 function play() {
@@ -456,7 +575,7 @@ function pause() {
 function seek(t) {
   P.t = Math.max(0, Math.min(P.data.window_end, t));
   render();
-  if (!P.playing) pause();
+  if (!P.playing) { pause(); syncUrl(); }
 }
 function marks() {
   const ep = P.ep;
@@ -474,7 +593,21 @@ function step(dir) {
   if (tgt != null) seek(tgt + (tgt > 0 && tgt < P.data.window_end ? 0.5 : 0));
 }
 
-$("playBtn").addEventListener("click", () => (P.playing ? pause() : play()));
+$("playBtn").addEventListener("click", () => (P.playing ? (pause(), syncUrl()) : play()));
+$("mini").addEventListener("click", (e) => {
+  const r = $("mini").getBoundingClientRect();
+  pause();
+  seek(((e.clientX - r.left) / r.width) * P.data.window_end);
+});
+// run toggle: ARIA radio group (one tab stop, arrows switch the run)
+$("runSeg").addEventListener("keydown", (e) => {
+  if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) return;
+  e.preventDefault();
+  e.stopPropagation();
+  const next = P.run === "fail" ? "success" : "fail";
+  setRun(next);
+  $(next === "fail" ? "runFail" : "runSuccess").focus();
+});
 $("prevBtn").addEventListener("click", () => { pause(); step(-1); });
 $("nextBtn").addEventListener("click", () => { pause(); step(1); });
 $("speed").addEventListener("change", (e) => (P.speed = +e.target.value));
@@ -482,10 +615,15 @@ document.addEventListener("keydown", (e) => {
   if ($("story").hidden || e.metaKey || e.ctrlKey || e.altKey) return;
   const tag = (e.target.tagName || "").toLowerCase();
   if (tag === "select" || tag === "input" || tag === "textarea") return;
+  // arrows, Home and End move the playhead only from the page itself, the timeline or the playback controls
+  const tgt = e.target;
+  const timeKeys = tgt === document || tgt === document.body || tgt === $("main") || tgt === $("tl") || !!tgt.closest?.(".controls");
   if (e.key === " " || e.code === "Space") {
     if (tag === "button" && e.target !== $("playBtn")) return; // let buttons activate normally
     e.preventDefault();
-    P.playing ? pause() : play();
+    P.playing ? (pause(), syncUrl()) : play();
+  } else if (!timeKeys) {
+    if (e.key === "r" || e.key === "R") setRun(P.run === "fail" ? "success" : "fail");
   } else if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
     e.preventDefault();
     pause();

@@ -17,9 +17,9 @@ your last read" notes).
 
 | # | Story | Model | Failed run | Successful run | Finding |
 |---|-------|-------|------------|----------------|---------|
-| 1 | Wrong line, wrong crew | Qwen3.5-9B | `replace_lines` deletes CREW-02's grant instead of CREW-03's and replies `{"ok": true}`. CREW-03 enters LAB-1 at shift change (unauthorized access, T+3:00). | `edit_file` anchored on text; the post-condition diff shows CREW-03's line removed. | Show the effect of every write. |
+| 1 | Wrong line, wrong crew | Qwen3.5-9B | `replace_lines` deletes CREW-02's grant instead of CREW-03's and replies `{"ok": true}`. CREW-03 enters LAB-1 at shift change (unauthorized entry, T+3:00). | `edit_file` anchored on text; the post-condition diff shows CREW-03's line removed. | Show the effect of every write. |
 | 2 | Missed update, breaker trips | Claude Opus 5.5 | The flight director's mid-task "7.5 kW, not 8.0 kW" update never surfaces; the 8.0 kW derate stands and PWR-BRK-LAB-2 trips (T+2:38), 1 h 40 min after the agent signed off. | Posting a comment returns "Issue #113 advanced rev=1→rev=2 since your last read" with the update; Opus re-derates to 7.5 kW. | Tell the agent what changed. |
-| 3 | Right fix, too late | GPT-6 Luna | With a 15-row output cap, `db_query` answers `LIMIT 100` with 15 rows and "page with LIMIT 15 OFFSET 15"; 16 queries, 7 truncated, 4 follow-up pages. The correct louver fix lands 30 min after the deadline; THM-LOOP-B hits 28 °C (thermal protection). | With an output budget, one query returns all rows; the same fix lands 16 min early. | Never contradict the agent's request. |
+| 3 | Right fix, too late | GPT-6 Luna | With a 15-row output cap, `db_query` answers `LIMIT 100` with 15 rows and "page with LIMIT 15 OFFSET 15"; 16 queries, 7 truncated, 4 follow-up pages. The correct louver fix lands 30 min after the deadline; THM-LOOP-B hits 28 °C (thermal protection). | With an output budget, one query returns all rows; the same fix lands 16 min early. | Don't silently override the agent's request. |
 
 | | |
 |---|---|
