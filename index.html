@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HELIOS-9: Same model, better tools</title>
+<meta name="description" content="Three real agent episodes from the HELIOS-9 benchmark, replayed on its station simulator: the same model fails with bare tools and succeeds with redesigned ones.">
+<meta name="color-scheme" content="light dark">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="assets/style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='3' y='9' width='26' height='14' rx='3' fill='none' stroke='%231f5fd6' stroke-width='2.5'/%3E%3Cline x1='16' y1='2' x2='16' y2='9' stroke='%231f5fd6' stroke-width='2.5'/%3E%3C/svg%3E">
+<script>
+  try { const th = localStorage.getItem("h9-theme"); if (th === "light" || th === "dark") document.documentElement.dataset.theme = th; } catch (e) {}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="topbar">
+  <a class="brand" href="#/" aria-label="HELIOS-9 demo home">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="9" width="26" height="14" rx="3"/><line x1="16" y1="2" x2="16" y2="9"/><line x1="10" y1="16" x2="22" y2="16"/></svg>
+    <span>HELIOS-9</span>
+  </a>
+  <nav class="storynav" id="storynav" aria-label="Stories"></nav>
+  <button class="iconbtn" id="themeBtn" type="button" aria-label="Switch colour theme" title="Switch colour theme">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5"/><path d="M12 1v3M12 20v3M1 12h3M20 12h3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg>
+    <span id="themeLbl">Auto</span>
+  </button>
+</header>
+
+<main id="main" tabindex="-1">
+  <section id="landing" class="landing" hidden>
+    <div class="hero">
+      <p class="eyebrow">HELIOS-9 benchmark · replays of real agent episodes</p>
+      <h1>Same model, better tools.</h1>
+      <p class="lede">An AI agent runs a simulated space station. It fixes incidents only through tools, and every tool call
+        costs station time. Below are three real episodes, each replayed next to a run of the same incident by the same model
+        that succeeded. The two runs use different tool interfaces.</p>
+    </div>
+    <div class="cards" id="cards"></div>
+    <div class="explain">
+      <div class="explain-col">
+        <h2>Two ways to give an agent tools</h2>
+        <dl class="defs">
+          <dt>Bare tools</dt>
+          <dd>Thin wrappers over raw APIs, the way many MCP servers ship: raw JSON, <code>{"ok": true}</code>
+            acknowledgements, edits by 0-based line number.</dd>
+          <dt>Redesigned tools</dt>
+          <dd>Named inputs and pruned outputs. Revision headers, a post-condition diff after every write, and a
+            "changed since your last read" note when something moved under the agent.</dd>
+        </dl>
+      </div>
+      <div class="explain-col">
+        <h2>How to read the replays</h2>
+        <ul class="legend-list">
+          <li><span class="sw sw-ok"></span>Normal: values printed next to each element</li>
+          <li><span class="sw sw-warn"></span>Warning: load near rating, temperature rising, alarm</li>
+          <li><span class="sw sw-fail"></span>Failure: tripped breaker, dark bay, over-temperature, unauthorised entry</li>
+          <li><span class="sw sw-accent"></span>Where the agent's committed change touched the station</li>
+        </ul>
+        <p class="small">One second of playback covers 10 minutes of station time at 1×. Crew are numbered dots
+          (03 = CREW-03). The dashed <b>deadline</b> is the latest station time at which the benchmark's reference fix,
+          applied to the untouched station, still prevents the accident.</p>
+      </div>
+    </div>
+    <p class="method small">Every replay is the real trace of one episode: the agent's actual tool calls and the replies
+      it actually received. The station timeline is rebuilt with the benchmark's own deterministic simulator. The agent's
+      commits are applied at the station times they landed, and the replay is checked against the scored verdict of each
+      episode. These are single, illustrative episodes. The paired runs are independent samples, not edited reruns.</p>
+  </section>
+
+  <section id="story" class="story" hidden>
+    <div class="story-head">
+      <div class="story-title">
+        <p class="eyebrow" id="sEyebrow"></p>
+        <h1 id="sTitle"></h1>
+        <p class="task" id="sTask"></p>
+      </div>
+      <div class="runpick">
+        <div class="seg" role="radiogroup" aria-label="Which run to replay" id="runSeg">
+          <button type="button" role="radio" data-run="fail" id="runFail"></button>
+          <button type="button" role="radio" data-run="success" id="runSuccess"></button>
+        </div>
+        <p class="verdict" id="sVerdict" aria-live="polite"></p>
+      </div>
+    </div>
+
+    <div class="stage">
+      <div class="left">
+        <div class="card schem-card">
+          <div class="status" id="status" role="status" aria-live="polite">
+            <span class="pill" id="statusPill">Nominal</span>
+            <div class="status-body"><div class="status-t" id="statusT"></div><div class="status-why" id="statusWhy"></div></div>
+          </div>
+          <svg id="schem" class="schem" role="img" aria-label="Station schematic: power bus and breakers, six modules with crew, two coolant loops with radiators"></svg>
+          <div class="envstrip" id="env"></div>
+        </div>
+        <div class="card tl-card">
+          <div class="controls">
+            <button type="button" class="btn primary" id="playBtn" aria-label="Play (space)"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="playIcon" d="M7 5l12 7-12 7z"/></svg><span id="playLbl">Play</span></button>
+            <button type="button" class="btn icon" id="prevBtn" aria-label="Previous call or event (left arrow)" title="Previous call or event (←)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+            <button type="button" class="btn icon" id="nextBtn" aria-label="Next call or event (right arrow)" title="Next call or event (→)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+            <label class="speed">Speed
+              <select id="speed" aria-label="Playback speed">
+                <option value="0.5">0.5× · 5 min/s</option>
+                <option value="1" selected>1× · 10 min/s</option>
+                <option value="2">2× · 20 min/s</option>
+                <option value="4">4× · 40 min/s</option>
+              </select>
+            </label>
+            <label class="chk"><input type="checkbox" id="keyPause" checked> Pause at key moments</label>
+            <div class="clock" aria-live="off"><span id="clockT">T+0:00:00</span><span id="clockUtc"></span></div>
+          </div>
+          <svg id="tl" class="tl" role="slider" tabindex="0" aria-label="Station time" aria-valuemin="0"></svg>
+          <div class="tl-legend" id="tlLegend"></div>
+        </div>
+      </div>
+      <aside class="agent card" id="agent" aria-label="Agent tool calls">
+        <div class="agent-head">
+          <div><span class="agent-model" id="aModel"></span> <span class="chip" id="aIface"></span></div>
+          <div class="agent-stat" id="aStat"></div>
+        </div>
+        <div class="callout" id="callout" hidden></div>
+        <ol class="calls" id="calls"></ol>
+      </aside>
+    </div>
+
+    <section class="takeaway" id="takeaway">
+      <p class="eyebrow">Takeaway</p>
+      <h2 id="tFinding"></h2>
+      <p id="tText"></p>
+      <p id="tFoot" class="small tfoot" hidden></p>
+      <div class="tnav" id="tNav"></div>
+    </section>
+  </section>
+</main>
+<footer class="foot">
+  <p>HELIOS-9 demo · replays of real benchmark episodes · Whitepaper: link coming soon</p>
+  <p class="small">Keyboard: <kbd>Space</kbd> play/pause · <kbd>←</kbd>/<kbd>→</kbd> previous/next call or event ·
+    <kbd>Shift</kbd>+<kbd>←</kbd>/<kbd>→</kbd> ±1 min · <kbd>R</kbd> switch run</p>
+</footer>
+<noscript><p class="noscript">This demo needs JavaScript to replay the episodes.</p></noscript>
+<script type="module" src="assets/app.js"></script>
+</body>
+</html>
