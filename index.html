@@ -95,8 +95,28 @@
       <div class="cards" id="cards"></div>
     </section>
 
-    <section class="explain" aria-labelledby="readH">
-      <h2 id="readH" class="sec-h">How to read the replays</h2>
+  </section>
+
+  <section id="story" class="story" hidden>
+    <div class="story-head">
+      <div class="story-title">
+        <p class="eyebrow" id="sEyebrow"></p>
+        <h1 id="sTitle"></h1>
+        <p class="task"><span id="sTask"></span> <button type="button" class="guide-btn" id="guideBtn" aria-expanded="false" aria-controls="guide" hidden>How to read the replays</button></p>
+      </div>
+      <div class="runpick">
+        <div class="seg" role="radiogroup" aria-label="Which run to replay" id="runSeg">
+          <button type="button" role="radio" data-run="fail" id="runFail"></button>
+          <button type="button" role="radio" data-run="success" id="runSuccess"></button>
+        </div>
+        <p class="verdict" id="sVerdict" aria-live="polite"></p>
+      </div>
+    </div>
+
+    <div class="guide" id="guide" role="region" aria-labelledby="guideH" hidden>
+      <div class="guide-top"><h2 id="guideH">How to read the replays</h2>
+        <button type="button" class="btn icon" id="guideClose" aria-label="Close the guide" title="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+      <div class="guide-body">
       <div class="explain-grid">
       <div class="explain-col">
         <h3>Two ways to give an agent tools</h3>
@@ -140,26 +160,15 @@
         </details>
       </div>
       </div>
+      <div class="guide-keys kbd-hints">
+        <h3>Keyboard</h3>
+        <p class="small"><kbd>Space</kbd> play/pause · <kbd>←</kbd>/<kbd>→</kbd> previous/next call or event ·
+          <kbd>Shift</kbd>+<kbd>←</kbd>/<kbd>→</kbd> ±1 min · <kbd>R</kbd> switch run · <kbd>↑</kbd>/<kbd>↓</kbd> move through the call list</p>
+      </div>
       <p class="method small">Every replay is the real trace of one episode: the agent's actual tool calls and the replies
         it actually received. The station timeline is rebuilt with the benchmark's own deterministic simulator. The agent's
         commits are applied at the station times they landed, and the replay is checked against the scored verdict of each
         episode. These are single, illustrative episodes. The paired runs are independent samples, not edited reruns.</p>
-    </section>
-  </section>
-
-  <section id="story" class="story" hidden>
-    <div class="story-head">
-      <div class="story-title">
-        <p class="eyebrow" id="sEyebrow"></p>
-        <h1 id="sTitle"></h1>
-        <p class="task" id="sTask"></p>
-      </div>
-      <div class="runpick">
-        <div class="seg" role="radiogroup" aria-label="Which run to replay" id="runSeg">
-          <button type="button" role="radio" data-run="fail" id="runFail"></button>
-          <button type="button" role="radio" data-run="success" id="runSuccess"></button>
-        </div>
-        <p class="verdict" id="sVerdict" aria-live="polite"></p>
       </div>
     </div>
 
@@ -222,8 +231,6 @@
 </main>
 <footer class="foot">
   <p>HELIOS-9 demo · replays of real benchmark episodes · <a href="helios9-whitepaper.pdf">Whitepaper (PDF)</a> · <a href="https://github.com/prspktvs/helios9">Code and data</a> · Vlad Bondarenko, Eugene Ward</p>
-  <p class="small kbd-hints">Keyboard: <kbd>Space</kbd> play/pause · <kbd>←</kbd>/<kbd>→</kbd> previous/next call or event ·
-    <kbd>Shift</kbd>+<kbd>←</kbd>/<kbd>→</kbd> ±1 min · <kbd>R</kbd> switch run · <kbd>↑</kbd>/<kbd>↓</kbd> move through the call list</p>
 </footer>
 <noscript><p class="noscript">This demo needs JavaScript to replay the episodes.</p></noscript>
 <script type="module" src="assets/app.js"></script>

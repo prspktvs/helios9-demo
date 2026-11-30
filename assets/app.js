@@ -149,6 +149,9 @@ async function openStory(id, run, tLink = null) {
   $("sEyebrow").textContent = `Story ${s.n} of 3 · ${s.way} · ${s.model}`;
   $("sTitle").textContent = s.title;
   $("sTask").textContent = `Task: ${s.task}`;
+  // the reading guide lives on Story 1, collapsed until asked for
+  $("guideBtn").hidden = s.n !== 1;
+  if (fresh || s.n !== 1) setGuide(false);
   for (const k of ["fail", "success"]) {
     const b = k === "fail" ? $("runFail") : $("runSuccess");
     const ok = d[k].verdict.station_pass;
@@ -165,6 +168,19 @@ async function openStory(id, run, tLink = null) {
   setRun(run, true);
   if (fresh) window.scrollTo(0, 0);
 }
+
+function setGuide(open) {
+  $("guide").hidden = !open;
+  $("guideBtn").setAttribute("aria-expanded", String(open));
+}
+$("guideBtn").addEventListener("click", () => {
+  const open = $("guide").hidden;
+  setGuide(open);
+  // keep the guide's heading on screen (it opens right under the toggle; scroll only if that is off screen)
+  const top = $("guide").getBoundingClientRect().top;
+  if (open && (top < 56 || top > innerHeight - 120)) $("guide").scrollIntoView({ behavior: reduceMotion.matches ? "auto" : "smooth", block: "start" });
+});
+$("guideClose").addEventListener("click", () => { setGuide(false); $("guideBtn").focus(); });
 
 // open on the first frame that shows the story's fault (Story 3's strike lands at T+0:00:05)
 function startTime(d) {
