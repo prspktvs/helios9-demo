@@ -6,7 +6,7 @@ We gave three models the same station emergencies, once with bare tools (the way
 redesigned ones, and counted how often the station survived. This static site shows the result and replays three
 **real** episodes on a schematic of the simulated space station, so you can watch a tool's design turn into an accident.
 
-- Whitepaper: [*Same Model, Better Tools: Interface Design for LLM Agents Across Scale*](https://github.com/prspktvs/helios9/blob/main/paper/helios9-whitepaper.pdf) (PDF)
+- Whitepaper: [*Same Model, Better Tools: Interface Design for LLM Agents Across Scale*](https://prspktvs.github.io/helios9-demo/helios9-whitepaper.pdf) (PDF)
 - Benchmark code, traces and analysis: <https://github.com/prspktvs/helios9>
 - Authors: Vlad Bondarenko, Eugene Ward
 
