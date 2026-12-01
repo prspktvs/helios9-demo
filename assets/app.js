@@ -130,6 +130,15 @@ document.addEventListener("click", (e) => {
   t.focus({ preventScroll: true });
 });
 
+// "Copy BibTeX" on the landing page
+$("citeCopy").addEventListener("click", async () => {
+  const txt = $("citeBib").textContent;
+  let ok = false;
+  try { await navigator.clipboard.writeText(txt); ok = true; } catch { /* no clipboard access: select the text instead */ }
+  if (!ok) { const r = document.createRange(); r.selectNodeContents($("citeBib")); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); }
+  $("citeStatus").textContent = ok ? "BibTeX copied." : "Selected. Press Ctrl+C or Cmd+C to copy.";
+});
+
 // ------------------------------------------------------------------ story
 async function openStory(id, run, tLink = null) {
   const s = byId[id];

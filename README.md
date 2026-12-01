@@ -78,6 +78,22 @@ These are single, illustrative episodes. The paired runs are independent samples
 not edited reruns, so the interface is not the only difference between them. Only station fiction, model names and
 tool names are exported; URLs, e-mail addresses and host details are stripped from the tool replies.
 
+## Citation
+
+> Vlad Bondarenko and Eugene Ward. *Same Model, Better Tools: Interface Design for LLM Agents Across Scale.* Technical report, Spektiv, November 2026. https://prspktvs.github.io/helios9-demo/helios9-whitepaper.pdf
+
+```bibtex
+@techreport{bondarenko2026helios9,
+  title       = {Same Model, Better Tools: Interface Design for {LLM} Agents Across Scale},
+  author      = {Bondarenko, Vlad and Ward, Eugene},
+  institution = {Spektiv},
+  year        = {2026},
+  month       = nov,
+  url         = {https://prspktvs.github.io/helios9-demo/helios9-whitepaper.pdf},
+  note        = {Code and data: https://github.com/prspktvs/helios9}
+}
+```
+
 ## Run locally
 
 ```sh
